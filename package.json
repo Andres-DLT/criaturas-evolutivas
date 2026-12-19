@@ -1,0 +1,22 @@
+{
+  "name": "criaturas-evolutivas",
+  "version": "1.0.0",
+  "description": "Secuela de carreteras-neuronales: motor de física 2D de masas y músculos + neuroevolución de cuerpo y cerebro + editor para esculpir tu criatura y competir contra la campeona.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "evolve-champions": "node scripts/evolve_champions.mjs",
+    "serve": "python3 -m http.server 8770"
+  },
+  "keywords": [
+    "neuroevolution",
+    "genetic-algorithm",
+    "soft-body-physics",
+    "neural-network",
+    "simulation",
+    "canvas",
+    "javascript"
+  ],
+  "author": "Andres De La Torre F.",
+  "license": "MIT"
+}

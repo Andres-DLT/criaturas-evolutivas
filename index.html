@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Criaturas Evolutivas — Física de músculos, neuroevolución y carreras</title>
+  <meta name="description" content="Secuela de carreteras-neuronales: motor de física 2D de masas y músculos, neuroevolución conjunta de cuerpo y cerebro, editor para esculpir tu propia criatura y modo carrera contra la campeona.">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="masthead">
+      <div class="masthead-brand">
+        <img src="assets/favicon.svg" alt="" width="38" height="38" class="brand-mark">
+        <div>
+          <h1 data-i18n="appTitle">Criaturas Evolutivas</h1>
+          <p class="masthead-subtitle" data-i18n="appSubtitle">
+            Secuela de carreteras-neuronales: física 2D de masas y músculos + neuroevolución de cuerpo y cerebro + editor para esculpir tu criatura y retar a la campeona.
+          </p>
+        </div>
+      </div>
+
+      <div class="masthead-controls">
+        <label class="field-compact">
+          <span data-i18n="terrainLabel">Terreno</span>
+          <select id="terrain-select" aria-label="Seleccionar terreno">
+            <option value="llano" data-i18n="tLlano">Pista Plana</option>
+            <option value="colinas" data-i18n="tColinas">Colinas Suaves</option>
+            <option value="escalones" data-i18n="tEscalones">Escalones</option>
+          </select>
+        </label>
+        <div class="btn-group">
+          <button type="button" id="btn-lang" class="btn btn-ghost mono">ES / en</button>
+          <button type="button" id="btn-theme" class="btn btn-ghost" data-i18n="themeDark">Oscuro</button>
+        </div>
+      </div>
+    </header>
+
+    <section class="telemetry-strip" aria-label="Métricas evolutivas">
+      <div class="metric">
+        <span class="metric-label" data-i18n="mGen">Generación</span>
+        <strong id="metric-gen" class="metric-value mono">0</strong>
+      </div>
+      <div class="metric">
+        <span class="metric-label" data-i18n="mBest">Récord (m)</span>
+        <strong id="metric-best" class="metric-value mono">—</strong>
+      </div>
+      <div class="metric">
+        <span class="metric-label" data-i18n="mSpeed">Velocidad líder</span>
+        <strong id="metric-speed" class="metric-value mono">0.00 m/s</strong>
+      </div>
+      <div class="metric">
+        <span class="metric-label" data-i18n="mMorph">Morfología</span>
+        <strong id="metric-morph" class="metric-value mono">—</strong>
+      </div>
+      <div class="metric">
+        <span class="metric-label" data-i18n="mStatus">Estado</span>
+        <strong id="metric-status" class="metric-value">Cargando…</strong>
+      </div>
+    </section>
+
+    <nav class="mode-bar" role="tablist" aria-label="Modos de Criaturas Evolutivas">
+      <button type="button" class="mode-btn is-active" role="tab" id="btn-mode-evolve" data-mode="evolve" aria-selected="true" data-i18n="modeEvolve">1. Evolución en Vivo</button>
+      <button type="button" class="mode-btn" role="tab" id="btn-mode-editor" data-mode="editor" aria-selected="false" data-i18n="modeEditor">2. Esculpir Criatura</button>
+      <button type="button" class="mode-btn" role="tab" id="btn-mode-race" data-mode="race" aria-selected="false" data-i18n="modeRace">3. Carrera vs. Campeona</button>
+    </nav>
+
+    <!-- MODO 1: EVOLUCIÓN EN VIVO -->
+    <section class="mode-panel is-active" id="panel-evolve" role="tabpanel">
+      <div class="toolbar-row">
+        <div class="btn-group">
+          <button type="button" id="btn-pause" class="btn btn-primary" data-i18n="btnPause">Pausar</button>
+          <button type="button" id="btn-turbo-10" class="btn btn-accent" data-i18n="btnTurbo10">+10 gen (Turbo)</button>
+          <button type="button" id="btn-load-champ" class="btn btn-secondary" data-i18n="btnLoadChamp">Cargar Campeona</button>
+          <button type="button" id="btn-reset-pop" class="btn btn-ghost" data-i18n="btnResetPop">Reiniciar población</button>
+        </div>
+        <label class="inline-select">
+          <span data-i18n="speedLabel">Velocidad</span>
+          <select id="speed-select">
+            <option value="1" data-i18n="speed1">1× normal</option>
+            <option value="3" data-i18n="speed3">3× rápido</option>
+            <option value="8" data-i18n="speed8">8× veloz</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="evolve-grid">
+        <div class="canvas-card">
+          <canvas id="evolve-canvas" width="860" height="370" aria-label="Pista de evolución biomecánica"></canvas>
+        </div>
+        <aside class="side-stack">
+          <article class="panel-card">
+            <h2 data-i18n="brainTitle">Red neuronal locomotora (en vivo)</h2>
+            <div class="mini-frame"><canvas id="brain-canvas" width="320" height="165"></canvas></div>
+          </article>
+          <article class="panel-card">
+            <h2 data-i18n="fitnessTitle">Curva de evolución (Récord y Media)</h2>
+            <div class="mini-frame"><canvas id="fitness-canvas" width="320" height="155"></canvas></div>
+          </article>
+        </aside>
+      </div>
+    </section>
+
+    <!-- MODO 2: EDITOR / ESCULPIR CRIATURA -->
+    <section class="mode-panel" id="panel-editor" role="tabpanel">
+      <article class="panel-card">
+        <div class="card-head">
+          <div>
+            <h2 data-i18n="editorTitle">Mesa de diseño biomecánico</h2>
+            <p class="muted-note" data-i18n="editorHint">Coloca masas, arrastra entre dos nodos para crear músculos (naranja) o huesos (gris), entrena su cerebro y compite.</p>
+          </div>
+          <span id="editor-stats" class="mono readout-tag">—</span>
+        </div>
+
+        <div class="toolbar-row" style="margin-bottom: 10px;">
+          <div class="btn-group">
+            <button type="button" class="btn btn-secondary tool-btn" data-tool="node" data-i18n="toolNode">Masa (mover/añadir)</button>
+            <button type="button" class="btn btn-secondary tool-btn is-active" data-tool="muscle" data-i18n="toolMuscle">Músculo</button>
+            <button type="button" class="btn btn-secondary tool-btn" data-tool="bone" data-i18n="toolBone">Hueso</button>
+            <button type="button" class="btn btn-ghost tool-btn" data-tool="erase" data-i18n="toolErase">Borrar</button>
+          </div>
+          <div class="btn-group">
+            <button type="button" class="btn btn-ghost tpl-btn" data-tpl="cuadrupedo" data-i18n="tplQuad">Cuadrúpedo</button>
+            <button type="button" class="btn btn-ghost tpl-btn" data-tpl="bipedo" data-i18n="tplBiped">Bípedo</button>
+            <button type="button" class="btn btn-ghost tpl-btn" data-tpl="oruga" data-i18n="tplCaterpillar">Oruga</button>
+            <button type="button" class="btn btn-ghost tpl-btn" data-tpl="saltador" data-i18n="tplJumper">Saltador</button>
+          </div>
+        </div>
+
+        <div class="canvas-card">
+          <canvas id="editor-canvas" width="740" height="350" aria-label="Editor interactivo de criatura"></canvas>
+        </div>
+
+        <div style="margin-top: 12px;">
+          <button type="button" id="btn-train-custom" class="btn btn-accent" data-i18n="btnTrainCustom">Entrenar cerebro (+16 gen) y Competir</button>
+        </div>
+      </article>
+    </section>
+
+    <!-- MODO 3: CARRERA CONTRA LA CAMPEONA -->
+    <section class="mode-panel" id="panel-race" role="tabpanel">
+      <article class="panel-card">
+        <div class="card-head">
+          <h2 data-i18n="raceTitle">Duelo en pista: Tu Criatura vs. La Campeona (meta 35 m)</h2>
+          <div class="btn-group">
+            <button type="button" id="btn-rematch" class="btn btn-accent" data-i18n="btnRematch">Reiniciar carrera</button>
+            <button type="button" id="btn-back-sculpt" class="btn btn-secondary" data-i18n="btnBackSculpt">Volver a esculpir</button>
+          </div>
+        </div>
+        <div id="race-scoreboard" class="race-scoreboard mono"></div>
+        <div class="canvas-card">
+          <canvas id="race-canvas" width="860" height="370" aria-label="Carrera contra la campeona"></canvas>
+        </div>
+      </article>
+    </section>
+
+    <footer class="site-footer">
+      <span data-i18n="footerNote">Criaturas Evolutivas — Física Verlet/Hooke 2D + neuroevolución pura en JS</span>
+      <a href="https://github.com/Andres-DLT/criaturas-evolutivas" target="_blank" rel="noopener noreferrer" data-i18n="footerRepo">Código fuente en GitHub</a>
+    </footer>
+  </div>
+
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>
