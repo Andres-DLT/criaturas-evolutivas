@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Criaturas Evolutivas — Física de músculos, neuroevolución y carreras</title>
-  <meta name="description" content="Secuela de carreteras-neuronales: motor de física 2D de masas y músculos, neuroevolución conjunta de cuerpo y cerebro, editor para esculpir tu propia criatura y modo carrera contra la campeona.">
+  <title>Criaturas Evolutivas v2 — Física 2D, neuroevolución topológica, MAP-Elites y caja de cristal</title>
+  <meta name="description" content="Secuela de carreteras-neuronales: física 2D de masas y músculos con normales de superficie, neuroevolución topológica y MAP-Elites en Web Worker, editor biomecánico con prueba de gravedad y caja de cristal neuronal.">
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -19,7 +19,7 @@
         <div>
           <h1 data-i18n="appTitle">Criaturas Evolutivas</h1>
           <p class="masthead-subtitle" data-i18n="appSubtitle">
-            Secuela de carreteras-neuronales: física 2D de masas y músculos + neuroevolución de cuerpo y cerebro + editor para esculpir tu criatura y retar a la campeona.
+            Secuela de carreteras-neuronales: física 2D con normales y vallas, neuroevolución topológica + MAP-Elites en Web Worker, editor biomecánico y caja de cristal neuronal.
           </p>
         </div>
       </div>
@@ -31,6 +31,15 @@
             <option value="llano" data-i18n="tLlano">Pista Plana</option>
             <option value="colinas" data-i18n="tColinas">Colinas Suaves</option>
             <option value="escalones" data-i18n="tEscalones">Escalones</option>
+            <option value="obstaculos" data-i18n="tObstaculos">Obstáculos (Vallas)</option>
+          </select>
+        </label>
+        <label class="field-compact">
+          <span data-i18n="taskLabel">Desafío</span>
+          <select id="task-select" aria-label="Seleccionar desafío">
+            <option value="velocidad" data-i18n="taskVelocidad">Velocidad (35 m)</option>
+            <option value="salto_alto" data-i18n="taskSaltoAlto">Salto de Altura</option>
+            <option value="salto_largo" data-i18n="taskSaltoLargo">Salto de Longitud</option>
           </select>
         </label>
         <div class="btn-group">
@@ -46,12 +55,16 @@
         <strong id="metric-gen" class="metric-value mono">0</strong>
       </div>
       <div class="metric">
-        <span class="metric-label" data-i18n="mBest">Récord (m)</span>
+        <span class="metric-label" data-i18n="mBest">Récord</span>
         <strong id="metric-best" class="metric-value mono">—</strong>
       </div>
       <div class="metric">
-        <span class="metric-label" data-i18n="mSpeed">Velocidad líder</span>
+        <span class="metric-label" data-i18n="mSpeed">Velocidad / Pico</span>
         <strong id="metric-speed" class="metric-value mono">0.00 m/s</strong>
+      </div>
+      <div class="metric">
+        <span class="metric-label" data-i18n="mEff">Eficiencia</span>
+        <strong id="metric-eff" class="metric-value mono">—</strong>
       </div>
       <div class="metric">
         <span class="metric-label" data-i18n="mMorph">Morfología</span>
@@ -66,7 +79,7 @@
     <nav class="mode-bar" role="tablist" aria-label="Modos de Criaturas Evolutivas">
       <button type="button" class="mode-btn is-active" role="tab" id="btn-mode-evolve" data-mode="evolve" aria-selected="true" data-i18n="modeEvolve">1. Evolución en Vivo</button>
       <button type="button" class="mode-btn" role="tab" id="btn-mode-editor" data-mode="editor" aria-selected="false" data-i18n="modeEditor">2. Esculpir Criatura</button>
-      <button type="button" class="mode-btn" role="tab" id="btn-mode-race" data-mode="race" aria-selected="false" data-i18n="modeRace">3. Carrera vs. Campeona</button>
+      <button type="button" class="mode-btn" role="tab" id="btn-mode-race" data-mode="race" aria-selected="false" data-i18n="modeRace">3. Duelo vs. Campeona</button>
     </nav>
 
     <!-- MODO 1: EVOLUCIÓN EN VIVO -->
@@ -74,32 +87,77 @@
       <div class="toolbar-row">
         <div class="btn-group">
           <button type="button" id="btn-pause" class="btn btn-primary" data-i18n="btnPause">Pausar</button>
-          <button type="button" id="btn-turbo-10" class="btn btn-accent" data-i18n="btnTurbo10">+10 gen (Turbo)</button>
+          <button type="button" id="btn-turbo-10" class="btn btn-accent" data-i18n="btnTurbo10">+10 gen</button>
+          <button type="button" id="btn-turbo-50" class="btn btn-accent-soft" data-i18n="btnTurbo50">+50 gen (Worker)</button>
           <button type="button" id="btn-load-champ" class="btn btn-secondary" data-i18n="btnLoadChamp">Cargar Campeona</button>
-          <button type="button" id="btn-reset-pop" class="btn btn-ghost" data-i18n="btnResetPop">Reiniciar población</button>
+          <button type="button" id="btn-reset-pop" class="btn btn-ghost" data-i18n="btnResetPop">Reiniciar</button>
         </div>
-        <label class="inline-select">
-          <span data-i18n="speedLabel">Velocidad</span>
-          <select id="speed-select">
-            <option value="1" data-i18n="speed1">1× normal</option>
-            <option value="3" data-i18n="speed3">3× rápido</option>
-            <option value="8" data-i18n="speed8">8× veloz</option>
-          </select>
-        </label>
+        <div class="toolbar-right">
+          <label class="inline-check">
+            <input type="checkbox" id="chk-topology" checked>
+            <span data-i18n="chkTopology">Mutar topología</span>
+          </label>
+          <label class="inline-check">
+            <input type="checkbox" id="chk-vectors" checked>
+            <span data-i18n="chkVectors">Vectores y estela</span>
+          </label>
+          <label class="inline-select">
+            <span data-i18n="speedLabel">Velocidad</span>
+            <select id="speed-select">
+              <option value="1" data-i18n="speed1">1× normal</option>
+              <option value="3" data-i18n="speed3">3× rápido</option>
+              <option value="8" data-i18n="speed8">8× veloz</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div id="worker-progress-wrap" class="progress-banner" hidden>
+        <div class="progress-head">
+          <span id="worker-progress-text" class="mono">Worker…</span>
+          <button type="button" id="btn-cancel-worker" class="btn btn-ghost btn-xs" data-i18n="btnCancelWorker">Detener</button>
+        </div>
+        <div class="progress-track"><div id="worker-progress-fill" class="progress-fill"></div></div>
       </div>
 
       <div class="evolve-grid">
-        <div class="canvas-card">
-          <canvas id="evolve-canvas" width="860" height="370" aria-label="Pista de evolución biomecánica"></canvas>
+        <div class="main-col">
+          <div class="canvas-card">
+            <canvas id="evolve-canvas" width="860" height="370" aria-label="Pista de evolución biomecánica"></canvas>
+          </div>
+
+          <article class="panel-card">
+            <div class="card-head compact">
+              <div>
+                <h2 data-i18n="nichesTitle">Galería de especies / nichos (MAP-Elites)</h2>
+                <p class="muted-note" data-i18n="nichesHint">Haz clic en cualquier especie descubierta para probarla en pista.</p>
+              </div>
+            </div>
+            <div id="niches-grid" class="niches-grid"></div>
+          </article>
         </div>
+
         <aside class="side-stack">
           <article class="panel-card">
-            <h2 data-i18n="brainTitle">Red neuronal locomotora (en vivo)</h2>
-            <div class="mini-frame"><canvas id="brain-canvas" width="320" height="165"></canvas></div>
+            <div class="card-head compact">
+              <h2 data-i18n="brainTitle">Cerebro caja de cristal (12 sensores → músculos)</h2>
+              <button type="button" id="btn-restore-muscles" class="btn btn-ghost btn-xs" hidden data-i18n="btnRestoreMuscles">Restaurar músculos</button>
+            </div>
+            <div class="mini-frame">
+              <canvas id="brain-canvas" width="320" height="188" aria-label="Red neuronal interactiva"></canvas>
+            </div>
+            <p id="brain-readout" class="muted-note mono" data-i18n="brainHint">Pasa el cursor por una neurona para ver su músculo; haz clic en M1..Mk para paralizar/activar.</p>
           </article>
+
           <article class="panel-card">
-            <h2 data-i18n="fitnessTitle">Curva de evolución (Récord y Media)</h2>
-            <div class="mini-frame"><canvas id="fitness-canvas" width="320" height="155"></canvas></div>
+            <div class="card-head compact">
+              <h2 data-i18n="fitnessTitle">Curva evolutiva (clic para viajar en el tiempo)</h2>
+              <button type="button" id="btn-back-latest" class="btn btn-ghost btn-xs" hidden data-i18n="btnBackLatest">Volver a Gen actual</button>
+            </div>
+            <div class="mini-frame">
+              <canvas id="fitness-canvas" width="320" height="158" aria-label="Curva de fitness interactiva"></canvas>
+            </div>
+            <p id="timeline-readout" class="muted-note" data-i18n="fitnessHint">Haz clic en cualquier generación de la gráfica para reproducir a su líder.</p>
           </article>
         </aside>
       </div>
@@ -111,23 +169,58 @@
         <div class="card-head">
           <div>
             <h2 data-i18n="editorTitle">Mesa de diseño biomecánico</h2>
-            <p class="muted-note" data-i18n="editorHint">Coloca masas, arrastra entre dos nodos para crear músculos (naranja) o huesos (gris), entrena su cerebro y compite.</p>
+            <p class="muted-note" data-i18n="editorHint">Coloca masas, arrastra entre nodos para crear músculos o huesos, ajusta masa/agarre, prueba la gravedad y entrena su cerebro.</p>
           </div>
-          <span id="editor-stats" class="mono readout-tag">—</span>
+          <div class="btn-group">
+            <span id="editor-stats" class="mono readout-tag">—</span>
+            <button type="button" id="btn-share-url" class="btn btn-ghost btn-xs" data-i18n="btnShareUrl">Compartir URL</button>
+            <button type="button" id="btn-export-json" class="btn btn-ghost btn-xs" data-i18n="btnExportJson">Exportar JSON</button>
+            <button type="button" id="btn-import-json" class="btn btn-ghost btn-xs" data-i18n="btnImportJson">Importar JSON</button>
+            <input type="file" id="file-import-json" accept=".json,application/json" hidden>
+          </div>
         </div>
 
-        <div class="toolbar-row" style="margin-bottom: 10px;">
+        <div class="toolbar-row sub-bar">
           <div class="btn-group">
-            <button type="button" class="btn btn-secondary tool-btn" data-tool="node" data-i18n="toolNode">Masa (mover/añadir)</button>
+            <button type="button" class="btn btn-secondary tool-btn" data-tool="node" data-i18n="toolNode">Masa</button>
             <button type="button" class="btn btn-secondary tool-btn is-active" data-tool="muscle" data-i18n="toolMuscle">Músculo</button>
             <button type="button" class="btn btn-secondary tool-btn" data-tool="bone" data-i18n="toolBone">Hueso</button>
+            <button type="button" class="btn btn-secondary tool-btn" data-tool="select" data-i18n="toolSelect">Inspeccionar</button>
             <button type="button" class="btn btn-ghost tool-btn" data-tool="erase" data-i18n="toolErase">Borrar</button>
           </div>
+          <div class="toolbar-right">
+            <button type="button" id="btn-undo" class="btn btn-ghost btn-xs" data-i18n="btnUndo" disabled>Deshacer</button>
+            <button type="button" id="btn-redo" class="btn btn-ghost btn-xs" data-i18n="btnRedo" disabled>Rehacer</button>
+            <label class="inline-check">
+              <input type="checkbox" id="chk-snap" checked>
+              <span data-i18n="chkSnap">Rejilla</span>
+            </label>
+            <label class="inline-check">
+              <input type="checkbox" id="chk-sym">
+              <span data-i18n="chkSym">Simetría</span>
+            </label>
+            <button type="button" id="btn-gravity-test" class="btn btn-secondary btn-xs" data-i18n="btnGravityTest">Probar gravedad</button>
+          </div>
+        </div>
+
+        <div class="toolbar-row sub-bar">
           <div class="btn-group">
-            <button type="button" class="btn btn-ghost tpl-btn" data-tpl="cuadrupedo" data-i18n="tplQuad">Cuadrúpedo</button>
-            <button type="button" class="btn btn-ghost tpl-btn" data-tpl="bipedo" data-i18n="tplBiped">Bípedo</button>
-            <button type="button" class="btn btn-ghost tpl-btn" data-tpl="oruga" data-i18n="tplCaterpillar">Oruga</button>
-            <button type="button" class="btn btn-ghost tpl-btn" data-tpl="saltador" data-i18n="tplJumper">Saltador</button>
+            <button type="button" class="btn btn-ghost btn-xs tpl-btn" data-tpl="cuadrupedo" data-i18n="tplQuad">Cuadrúpedo</button>
+            <button type="button" class="btn btn-ghost btn-xs tpl-btn" data-tpl="bipedo" data-i18n="tplBiped">Bípedo</button>
+            <button type="button" class="btn btn-ghost btn-xs tpl-btn" data-tpl="oruga" data-i18n="tplCaterpillar">Oruga</button>
+            <button type="button" class="btn btn-ghost btn-xs tpl-btn" data-tpl="saltador" data-i18n="tplJumper">Saltador</button>
+            <button type="button" id="btn-import-leader" class="btn btn-secondary btn-xs" data-i18n="btnImportLeader">Clonar líder</button>
+          </div>
+          <div id="piece-inspector" class="piece-inspector">
+            <span id="insp-empty" class="muted-note" data-i18n="inspEmpty">Haz clic en una masa o enlace para ajustar masa, agarre (goma/deslizador) o amplitud.</span>
+            <div id="insp-node-controls" class="insp-group" hidden>
+              <label class="inline-range"><span data-i18n="inspMass">Masa</span> <input type="range" id="insp-mass" min="0.5" max="2.2" step="0.1" value="1.0"> <strong id="insp-mass-val" class="mono">1.0</strong></label>
+              <label class="inline-range"><span data-i18n="inspFriction">Agarre</span> <input type="range" id="insp-friction" min="0.2" max="0.98" step="0.04" value="0.90"> <strong id="insp-friction-val" class="mono">0.90</strong></label>
+            </div>
+            <div id="insp-link-controls" class="insp-group" hidden>
+              <button type="button" id="insp-toggle-muscle" class="btn btn-secondary btn-xs" data-i18n="inspSwitchBone">Cambiar a Hueso</button>
+              <label class="inline-range"><span data-i18n="inspAmp">Amplitud</span> <input type="range" id="insp-amp" min="0.15" max="0.45" step="0.02" value="0.34"> <strong id="insp-amp-val" class="mono">0.34</strong></label>
+            </div>
           </div>
         </div>
 
@@ -135,22 +228,34 @@
           <canvas id="editor-canvas" width="740" height="350" aria-label="Editor interactivo de criatura"></canvas>
         </div>
 
-        <div style="margin-top: 12px;">
-          <button type="button" id="btn-train-custom" class="btn btn-accent" data-i18n="btnTrainCustom">Entrenar cerebro (+16 gen) y Competir</button>
+        <div class="editor-actions">
+          <button type="button" id="btn-train-custom" class="btn btn-accent" data-i18n="btnTrainCustom">Entrenar en vivo (+25 gen) y Competir</button>
+          <button type="button" id="btn-race-now" class="btn btn-secondary" data-i18n="btnRaceNow">Competir ya</button>
         </div>
       </article>
     </section>
 
-    <!-- MODO 3: CARRERA CONTRA LA CAMPEONA -->
+    <!-- MODO 3: DUELO CONTRA LA CAMPEONA -->
     <section class="mode-panel" id="panel-race" role="tabpanel">
       <article class="panel-card">
         <div class="card-head">
-          <h2 data-i18n="raceTitle">Duelo en pista: Tu Criatura vs. La Campeona (meta 35 m)</h2>
+          <h2 data-i18n="raceTitle">Duelo en pista: Tu Criatura vs. La Campeona</h2>
           <div class="btn-group">
-            <button type="button" id="btn-rematch" class="btn btn-accent" data-i18n="btnRematch">Reiniciar carrera</button>
+            <button type="button" id="btn-rematch" class="btn btn-primary" data-i18n="btnRematch">Reiniciar duelo</button>
+            <button type="button" id="btn-train-more" class="btn btn-accent" data-i18n="btnTrainMore">Seguir entrenando (+25 gen)</button>
             <button type="button" id="btn-back-sculpt" class="btn btn-secondary" data-i18n="btnBackSculpt">Volver a esculpir</button>
+            <button type="button" id="btn-share-race" class="btn btn-ghost" data-i18n="btnShareUrl">Compartir URL</button>
           </div>
         </div>
+
+        <div id="race-progress-wrap" class="progress-banner" hidden>
+          <div class="progress-head">
+            <span id="race-progress-text" class="mono">Entrenando…</span>
+            <button type="button" id="btn-cancel-race-train" class="btn btn-ghost btn-xs" data-i18n="btnCancelWorker">Detener</button>
+          </div>
+          <div class="progress-track"><div id="race-progress-fill" class="progress-fill"></div></div>
+        </div>
+
         <div id="race-scoreboard" class="race-scoreboard mono"></div>
         <div class="canvas-card">
           <canvas id="race-canvas" width="860" height="370" aria-label="Carrera contra la campeona"></canvas>
@@ -159,7 +264,7 @@
     </section>
 
     <footer class="site-footer">
-      <span data-i18n="footerNote">Criaturas Evolutivas — Física Verlet/Hooke 2D + neuroevolución pura en JS</span>
+      <span data-i18n="footerNote">Criaturas Evolutivas v2 — Física 2D con normales + neuroevolución topológica y MAP-Elites en JS puro</span>
       <a href="https://github.com/Andres-DLT/criaturas-evolutivas" target="_blank" rel="noopener noreferrer" data-i18n="footerRepo">Código fuente en GitHub</a>
     </footer>
   </div>

@@ -1,31 +1,36 @@
-# Criaturas Evolutivas
+# Criaturas Evolutivas v2
 
-Secuela biomecánica de [`carreteras-neuronales`](https://github.com/Andres-DLT/carreteras-neuronales):
-un motor de **física 2D de masas, huesos y músculos actuados** combinado con
-**neuroevolución conjunta de cuerpo y cerebro**, un **editor interactivo** para esculpir
-tu propia criatura y un **modo carrera** cara a cara contra la campeona evolucionada.
+**Demo en vivo:** [https://andres-dlt.github.io/criaturas-evolutivas/](https://andres-dlt.github.io/criaturas-evolutivas/)
 
-**▶ Juega y evoluciona en vivo: https://andres-dlt.github.io/criaturas-evolutivas/**
+Secuela biomecánica de [`carreteras-neuronales`](https://github.com/Andres-DLT/carreteras-neuronales): motor de **física 2D de masas y músculos** con normales de superficie y colisión contra caras verticales, **neuroevolución topológica + MAP-Elites** en Web Worker, **mesa interactiva para esculpir criaturas** y **caja de cristal neuronal** — todo en JavaScript puro sin dependencias externas.
 
-## Tres modos integrados
+## Qué incluye v2
 
-1. **Evolución en Vivo**: observa correr en paralelo a la generación actual sobre *Pista
-   Plana*, *Colinas Suaves* o *Escalones*, inspecciona las activaciones de la red neuronal
-   locomotora en tiempo real, acelera hasta `8×` o salta `+10 generaciones` en modo turbo.
-2. **Esculpir Criatura (Editor)**: coloca nodos de masa, conecta **músculos** (naranja) o
-   **huesos rígidos** (gris) o parte desde 4 plantillas (*Cuadrúpedo*, *Bípedo*, *Oruga*,
-   *Saltador*) y entrena su cerebro en el navegador manteniendo exactamente tu anatomía.
-3. **Carrera vs. Campeona**: duelo en pista de 35 metros entre tu creación recién
-   entrenada y la campeona pre-evolucionada del terreno activo.
+- **Física 2D biomecánica ([`src/physics.js`](src/physics.js)):**
+  - Integración simpléctica sub-muestreada, resortes Hooke + amortiguamiento viscoso, **normales reales de superficie** en colinas y **colisión frontal contra paredes verticales** en escalones y vallas.
+  - **Masa y agarre (fricción goma/deslizador)** configurables por nodo, eficiencia energética (`m/J`), vectores de reacción en el suelo y estela del centro de masa.
+  - **12 sensores proprioceptivos y de terreno hacia adelante** (`+1.0 m`, `+2.2 m`, `+3.6 m`), además de **4 terrenos** (`llano`, `colinas`, `escalones`, `obstaculos`) y **3 desafíos olímpicos** (`Velocidad 35 m`, `Salto de Altura`, `Salto de Longitud`).
+- **Neuroevolución topológica y MAP-Elites ([`src/evolution.js`](src/evolution.js) + [`src/worker.js`](src/worker.js)):**
+  - Cruce (*crossover*) entre padres y **mutación estructural real**: añadir/eliminar masas, crear nuevos enlaces y convertir hueso ↔ músculo ajustando las filas de la red neuronal en vuelo.
+  - **Galería de especies / nichos (MAP-Elites):** Compacta (`≤4`), Equilibrada (`5–6`), Articulada (`≥7`) y Eco-Eficiente.
+  - Entrenamiento en segundo plano mediante **Web Worker** (`+10 gen`, `+50 gen` y entrenamiento progresivo en vivo de tu criatura sin congelar la interfaz).
+- **Caja de cristal interactiva ([`src/renderer.js`](src/renderer.js)):**
+  - Pasa el cursor por cualquier neurona de entrada o salida para ver su lectura y resaltar el músculo exacto en la criatura; **haz clic en `M1..Mk` para paralizar o restaurar un músculo en vivo**.
+  - **Máquina del tiempo evolutiva:** haz clic en cualquier generación de la curva de fitness para reproducir al instante a su líder histórico.
+- **Editor de criaturas y Duelo ([`src/editor.js`](src/editor.js)):**
+  - Deshacer/Rehacer (`Ctrl+Z`/`Ctrl+Y`), rejilla magnética, simetría especular, inspector de masa/agarre/amplitud por pieza, **prueba de gravedad en vivo**, **compartir por URL (`#creature=...`)** y exportar/importar JSON.
+  - Entrena tu diseño en vivo, compite cara a cara contra la campeona pre-evolucionada y usa **Seguir entrenando (+25 gen)** para la revancha.
 
-## Uso local y pruebas
+## Desarrollo y pruebas
 
 ```bash
-npm test              # estabilidad física, determinismo genético, campeonas y DOM/i18n
-npm run evolve-champions  # regenera data/champions.json
-npm run serve         # abre http://localhost:8770
+# Evolucionar offline las 6 campeonas v2 en paralelo (worker_threads)
+node scripts/evolve_champions.mjs
+
+# Ejecutar la suite de pruebas (Node 22+)
+npm test
 ```
 
 ## Licencia
 
-[MIT](LICENSE) — © 2026 Andres De La Torre F.
+MIT © 2026 Andres De La Torre F.
