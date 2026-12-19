@@ -1,33 +1,36 @@
-# Criaturas Evolutivas v2
+# Criaturas Evolutivas v3
 
 **Demo en vivo:** [https://andres-dlt.github.io/criaturas-evolutivas/](https://andres-dlt.github.io/criaturas-evolutivas/)
 
-Secuela biomecánica de [`carreteras-neuronales`](https://github.com/Andres-DLT/carreteras-neuronales): motor de **física 2D de masas y músculos** con normales de superficie y colisión contra caras verticales, **neuroevolución topológica + MAP-Elites** en Web Worker, **mesa interactiva para esculpir criaturas** y **caja de cristal neuronal** — todo en JavaScript puro sin dependencias externas.
+Secuela biomecánica de [`carreteras-neuronales`](https://github.com/Andres-DLT/carreteras-neuronales) e inspirada en *Evolved Virtual Creatures* (Karl Sims, 1994): motor de **física 2D terrestre, acuática y anfibia**, **Mano de Dios** interactiva, **neuroevolución topológica con memoria recurrente**, **diagrama de marcha Hildebrand**, **árbol filogenético de especies** y **Arena competitiva Karl Sims con colisión cuerpo a cuerpo** — todo en JavaScript puro sin dependencias externas.
 
-## Qué incluye v2
+## Qué incluye v3
 
-- **Física 2D biomecánica ([`src/physics.js`](src/physics.js)):**
-  - Integración simpléctica sub-muestreada, resortes Hooke + amortiguamiento viscoso, **normales reales de superficie** en colinas y **colisión frontal contra paredes verticales** en escalones y vallas.
-  - **Masa y agarre (fricción goma/deslizador)** configurables por nodo, eficiencia energética (`m/J`), vectores de reacción en el suelo y estela del centro de masa.
-  - **12 sensores proprioceptivos y de terreno hacia adelante** (`+1.0 m`, `+2.2 m`, `+3.6 m`), además de **4 terrenos** (`llano`, `colinas`, `escalones`, `obstaculos`) y **3 desafíos olímpicos** (`Velocidad 35 m`, `Salto de Altura`, `Salto de Longitud`).
-- **Neuroevolución topológica y MAP-Elites ([`src/evolution.js`](src/evolution.js) + [`src/worker.js`](src/worker.js)):**
-  - Cruce (*crossover*) entre padres y **mutación estructural real**: añadir/eliminar masas, crear nuevos enlaces y convertir hueso ↔ músculo ajustando las filas de la red neuronal en vuelo.
-  - **Galería de especies / nichos (MAP-Elites):** Compacta (`≤4`), Equilibrada (`5–6`), Articulada (`≥7`) y Eco-Eficiente.
-  - Entrenamiento en segundo plano mediante **Web Worker** (`+10 gen`, `+50 gen` y entrenamiento progresivo en vivo de tu criatura sin congelar la interfaz).
-- **Caja de cristal interactiva ([`src/renderer.js`](src/renderer.js)):**
-  - Pasa el cursor por cualquier neurona de entrada o salida para ver su lectura y resaltar el músculo exacto en la criatura; **haz clic en `M1..Mk` para paralizar o restaurar un músculo en vivo**.
-  - **Máquina del tiempo evolutiva:** haz clic en cualquier generación de la curva de fitness para reproducir al instante a su líder histórico.
-- **Editor de criaturas y Duelo ([`src/editor.js`](src/editor.js)):**
-  - Deshacer/Rehacer (`Ctrl+Z`/`Ctrl+Y`), rejilla magnética, simetría especular, inspector de masa/agarre/amplitud por pieza, **prueba de gravedad en vivo**, **compartir por URL (`#creature=...`)** y exportar/importar JSON.
-  - Entrena tu diseño en vivo, compite cara a cara contra la campeona pre-evolucionada y usa **Seguir entrenando (+25 gen)** para la revancha.
+1. **Arena Karl Sims de coevolución competitiva (`Modo 4`):**
+   - Colisión física real nodo ↔ nodo y nodo ↔ segmento entre dos criaturas y contra un balón elástico.
+   - 3 modalidades: **Sumo en Plataforma**, **Rey de la Colina** y **Duelo de Balón**, con **Coevolución armamentista en Web Worker** (Linaje Rojo vs. Linaje Azul) o duelo directo con tu criatura esculpida.
+2. **"Mano de Dios" y laboratorio de perturbaciones en vivo (`Modo 1`):**
+   - Agarra, levanta o haz tropezar a la criatura en plena carrera directamente con el cursor.
+   - Cambia en tiempo real la **gravedad** (`Tierra 1.00g`, `Luna 0.16g`, `Marte 0.38g`, `Hiper-G 2.00g`), el **viento** (`±5 m/s`) y **suelta cajas físicas** sobre la pista.
+3. **Hidrodinámica 2D y criaturas anfibias ([`src/physics.js`](src/physics.js)):**
+   - Empuje hidrostático de Arquímedes + **arrastre anisotrópico perpendicular a cada enlace** (propulsión real de aleta/remo).
+   - Nuevos terrenos **`Estanque (Natación)`** y **`Triatlón Anfibio`** (Tierra → Fosa de agua → Colinas), sumando **6 terrenos** y **3 desafíos olímpicos**.
+4. **Instrumento biomecánico "Caja de Cristal" ([`src/renderer.js`](src/renderer.js)):**
+   - **3 rayos láser de visión** (`+1.0 m`, `+2.2 m`, `+3.6 m`) proyectados en vivo sobre los obstáculos.
+   - **Diagrama de pisadas Hildebrand** en tiempo real con factor de apoyo (*duty factor*) y clasificación automática de marcha (**Trote**, **Galope**, **Salto**, **Natación ondulante**, **Paso peristáltico**).
+   - **Cerebro recurrente de 14 sensores** con arcos de memoria Elman, fatiga metabólica y **cirugía en vivo** (clic en `M1..Mk` para paralizar/restaurar cualquier músculo).
+5. **Árbol filogenético vivo + MAP-Elites ([`src/evolution.js`](src/evolution.js)):**
+   - Registro genealógico de especiación morfológica con mini-siluetas anatómicas clicables para viajar a cualquier ancestro o rama evolucionada, junto a la galería de nichos MAP-Elites y la máquina del tiempo en la curva de fitness.
+6. **Mesa de diseño biomecánico (`Modo 2`) y Duelo en pista (`Modo 3`):**
+   - Rejilla magnética, simetría, `Ctrl+Z`/`Ctrl+Y`, inspector de masa/agarre/amplitud, prueba de gravedad en vivo, compartir por URL `#creature=...` y exportar/importar JSON.
 
 ## Desarrollo y pruebas
 
 ```bash
-# Evolucionar offline las 6 campeonas v2 en paralelo (worker_threads)
+# Evolucionar offline en paralelo las 8 campeonas + 2 linajes Karl Sims
 node scripts/evolve_champions.mjs
 
-# Ejecutar la suite de pruebas (Node 22+)
+# Ejecutar la suite completa de pruebas (Node 22+)
 npm test
 ```
 

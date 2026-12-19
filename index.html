@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Criaturas Evolutivas v2 — Física 2D, neuroevolución topológica, MAP-Elites y caja de cristal</title>
-  <meta name="description" content="Secuela de carreteras-neuronales: física 2D de masas y músculos con normales de superficie, neuroevolución topológica y MAP-Elites en Web Worker, editor biomecánico con prueba de gravedad y caja de cristal neuronal.">
+  <title>Criaturas Evolutivas v3 — Física terrestre/acuática, neuroevolución recurrente, filogenia y Arena Karl Sims</title>
+  <meta name="description" content="Secuela de carreteras-neuronales: física 2D terrestre y acuática con Mano de Dios, cerebro recurrente de 14 sensores con rayos láser, diagrama de marcha Hildebrand, árbol filogenético y Arena Karl Sims.">
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -19,7 +19,7 @@
         <div>
           <h1 data-i18n="appTitle">Criaturas Evolutivas</h1>
           <p class="masthead-subtitle" data-i18n="appSubtitle">
-            Secuela de carreteras-neuronales: física 2D con normales y vallas, neuroevolución topológica + MAP-Elites en Web Worker, editor biomecánico y caja de cristal neuronal.
+            Secuela de carreteras-neuronales: física 2D terrestre y acuática, Mano de Dios, cerebro recurrente de 14 sensores, diagrama Hildebrand, árbol filogenético y Arena Karl Sims.
           </p>
         </div>
       </div>
@@ -32,6 +32,8 @@
             <option value="colinas" data-i18n="tColinas">Colinas Suaves</option>
             <option value="escalones" data-i18n="tEscalones">Escalones</option>
             <option value="obstaculos" data-i18n="tObstaculos">Obstáculos (Vallas)</option>
+            <option value="estanque" data-i18n="tEstanque">Estanque (Natación)</option>
+            <option value="triatlon" data-i18n="tTriatlon">Triatlón Anfibio</option>
           </select>
         </label>
         <label class="field-compact">
@@ -79,10 +81,11 @@
     <nav class="mode-bar" role="tablist" aria-label="Modos de Criaturas Evolutivas">
       <button type="button" class="mode-btn is-active" role="tab" id="btn-mode-evolve" data-mode="evolve" aria-selected="true" data-i18n="modeEvolve">1. Evolución en Vivo</button>
       <button type="button" class="mode-btn" role="tab" id="btn-mode-editor" data-mode="editor" aria-selected="false" data-i18n="modeEditor">2. Esculpir Criatura</button>
-      <button type="button" class="mode-btn" role="tab" id="btn-mode-race" data-mode="race" aria-selected="false" data-i18n="modeRace">3. Duelo vs. Campeona</button>
+      <button type="button" class="mode-btn" role="tab" id="btn-mode-race" data-mode="race" aria-selected="false" data-i18n="modeRace">3. Duelo en Pista</button>
+      <button type="button" class="mode-btn" role="tab" id="btn-mode-arena" data-mode="arena" aria-selected="false" data-i18n="modeArena">4. Arena Karl Sims</button>
     </nav>
 
-    <!-- MODO 1: EVOLUCIÓN EN VIVO -->
+    <!-- MODO 1: EVOLUCIÓN EN VIVO Y CAJA DE CRISTAL -->
     <section class="mode-panel is-active" id="panel-evolve" role="tabpanel">
       <div class="toolbar-row">
         <div class="btn-group">
@@ -99,7 +102,7 @@
           </label>
           <label class="inline-check">
             <input type="checkbox" id="chk-vectors" checked>
-            <span data-i18n="chkVectors">Vectores y estela</span>
+            <span data-i18n="chkVectors">Láser y vectores</span>
           </label>
           <label class="inline-select">
             <span data-i18n="speedLabel">Velocidad</span>
@@ -109,6 +112,31 @@
               <option value="8" data-i18n="speed8">8× veloz</option>
             </select>
           </label>
+        </div>
+      </div>
+
+      <div class="toolbar-row env-bar">
+        <span class="env-hint" data-i18n="godHandHint">Mano de Dios: arrastra la criatura en vivo con el cursor</span>
+        <div class="toolbar-right">
+          <label class="inline-select">
+            <span data-i18n="gravLabel">Gravedad</span>
+            <select id="gravity-select">
+              <option value="1" data-i18n="gravEarth">1.00g Tierra</option>
+              <option value="0.16" data-i18n="gravMoon">0.16g Luna</option>
+              <option value="0.38" data-i18n="gravMars">0.38g Marte</option>
+              <option value="2" data-i18n="gravHyper">2.00g Hiper-G</option>
+            </select>
+          </label>
+          <label class="inline-select">
+            <span data-i18n="windLabel">Viento</span>
+            <select id="wind-select">
+              <option value="0" data-i18n="windNone">Calma (0)</option>
+              <option value="-5" data-i18n="windHead">En contra (-5)</option>
+              <option value="5" data-i18n="windTail">A favor (+5)</option>
+            </select>
+          </label>
+          <button type="button" id="btn-drop-crate" class="btn btn-secondary btn-xs" data-i18n="btnDropCrate">Soltar caja</button>
+          <button type="button" id="btn-clear-crates" class="btn btn-ghost btn-xs" hidden data-i18n="btnClearCrates">Limpiar cajas</button>
         </div>
       </div>
 
@@ -135,18 +163,39 @@
             </div>
             <div id="niches-grid" class="niches-grid"></div>
           </article>
+
+          <article class="panel-card">
+            <div class="card-head compact">
+              <div>
+                <h2 data-i18n="phyloTitle">Árbol filogenético de linajes (especiación morfológica)</h2>
+                <p id="phylogeny-readout" class="muted-note" data-i18n="phyloHint">Haz clic en cualquier ancestro o rama evolucionada para verlo caminar o nadar.</p>
+              </div>
+            </div>
+            <div class="mini-frame">
+              <canvas id="phylogeny-canvas" width="820" height="156" aria-label="Árbol filogenético interactivo"></canvas>
+            </div>
+          </article>
         </div>
 
         <aside class="side-stack">
           <article class="panel-card">
             <div class="card-head compact">
-              <h2 data-i18n="brainTitle">Cerebro caja de cristal (12 sensores → músculos)</h2>
+              <h2 data-i18n="brainTitle">Cerebro recurrente (14 sensores → memoria → músculos)</h2>
               <button type="button" id="btn-restore-muscles" class="btn btn-ghost btn-xs" hidden data-i18n="btnRestoreMuscles">Restaurar músculos</button>
             </div>
             <div class="mini-frame">
-              <canvas id="brain-canvas" width="320" height="188" aria-label="Red neuronal interactiva"></canvas>
+              <canvas id="brain-canvas" width="320" height="196" aria-label="Red neuronal interactiva"></canvas>
             </div>
             <p id="brain-readout" class="muted-note mono" data-i18n="brainHint">Pasa el cursor por una neurona para ver su músculo; haz clic en M1..Mk para paralizar/activar.</p>
+          </article>
+
+          <article class="panel-card">
+            <div class="card-head compact">
+              <h2 data-i18n="gaitTitle">Diagrama de marcha (Hildebrand)</h2>
+            </div>
+            <div class="mini-frame">
+              <canvas id="gait-canvas" width="320" height="108" aria-label="Diagrama de pisadas Hildebrand"></canvas>
+            </div>
           </article>
 
           <article class="panel-card">
@@ -155,7 +204,7 @@
               <button type="button" id="btn-back-latest" class="btn btn-ghost btn-xs" hidden data-i18n="btnBackLatest">Volver a Gen actual</button>
             </div>
             <div class="mini-frame">
-              <canvas id="fitness-canvas" width="320" height="158" aria-label="Curva de fitness interactiva"></canvas>
+              <canvas id="fitness-canvas" width="320" height="145" aria-label="Curva de fitness interactiva"></canvas>
             </div>
             <p id="timeline-readout" class="muted-note" data-i18n="fitnessHint">Haz clic en cualquier generación de la gráfica para reproducir a su líder.</p>
           </article>
@@ -207,7 +256,7 @@
           <div class="btn-group">
             <button type="button" class="btn btn-ghost btn-xs tpl-btn" data-tpl="cuadrupedo" data-i18n="tplQuad">Cuadrúpedo</button>
             <button type="button" class="btn btn-ghost btn-xs tpl-btn" data-tpl="bipedo" data-i18n="tplBiped">Bípedo</button>
-            <button type="button" class="btn btn-ghost btn-xs tpl-btn" data-tpl="oruga" data-i18n="tplCaterpillar">Oruga</button>
+            <button type="button" class="btn btn-ghost btn-xs tpl-btn" data-tpl="oruga" data-i18n="tplCaterpillar">Oruga / Anguila</button>
             <button type="button" class="btn btn-ghost btn-xs tpl-btn" data-tpl="saltador" data-i18n="tplJumper">Saltador</button>
             <button type="button" id="btn-import-leader" class="btn btn-secondary btn-xs" data-i18n="btnImportLeader">Clonar líder</button>
           </div>
@@ -235,7 +284,7 @@
       </article>
     </section>
 
-    <!-- MODO 3: DUELO CONTRA LA CAMPEONA -->
+    <!-- MODO 3: DUELO EN PISTA CONTRA LA CAMPEONA -->
     <section class="mode-panel" id="panel-race" role="tabpanel">
       <article class="panel-card">
         <div class="card-head">
@@ -263,8 +312,58 @@
       </article>
     </section>
 
+    <!-- MODO 4: ARENA KARL SIMS (COEVOLUCIÓN COMPETITIVA CON COLISIÓN FÍSICA) -->
+    <section class="mode-panel" id="panel-arena" role="tabpanel">
+      <article class="panel-card">
+        <div class="card-head">
+          <div>
+            <h2 data-i18n="arenaTitle">Arena Karl Sims: Coevolución competitiva con contacto físico</h2>
+            <p class="muted-note" data-i18n="arenaHint">Dos criaturas chocan cuerpo a cuerpo (y puedes empujarlas o mover el balón con el cursor).</p>
+          </div>
+          <div class="btn-group">
+            <button type="button" id="btn-arena-restart" class="btn btn-primary" data-i18n="btnArenaRestart">Reiniciar combate</button>
+            <button type="button" id="btn-arena-coevolve" class="btn btn-accent" data-i18n="btnArenaCoevolve">Coevolucionar (+12 rondas)</button>
+            <button type="button" id="btn-arena-sculpt" class="btn btn-secondary" data-i18n="btnBackSculpt">Volver a esculpir</button>
+          </div>
+        </div>
+
+        <div class="toolbar-row sub-bar">
+          <div class="toolbar-right">
+            <label class="inline-select">
+              <span data-i18n="arenaModeLabel">Modalidad</span>
+              <select id="arena-mode-select">
+                <option value="sumo" data-i18n="arenaSumo">Sumo en Plataforma</option>
+                <option value="colina" data-i18n="arenaColina">Rey de la Colina</option>
+                <option value="balon" data-i18n="arenaBalon">Duelo de Balón</option>
+              </select>
+            </label>
+            <label class="inline-select">
+              <span data-i18n="arenaMatchLabel">Contendientes</span>
+              <select id="arena-match-select">
+                <option value="coevolved" data-i18n="arenaMatchCoevolved">Roja vs. Azul (Coevolucionadas)</option>
+                <option value="custom" data-i18n="arenaMatchCustom">Tu Criatura vs. Campeona</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div id="arena-progress-wrap" class="progress-banner" hidden>
+          <div class="progress-head">
+            <span id="arena-progress-text" class="mono">Coevolucionando…</span>
+            <button type="button" id="btn-cancel-arena" class="btn btn-ghost btn-xs" data-i18n="btnCancelWorker">Detener</button>
+          </div>
+          <div class="progress-track"><div id="arena-progress-fill" class="progress-fill"></div></div>
+        </div>
+
+        <div id="arena-scoreboard" class="race-scoreboard mono"></div>
+        <div class="canvas-card">
+          <canvas id="arena-canvas" width="860" height="370" aria-label="Arena competitiva Karl Sims"></canvas>
+        </div>
+      </article>
+    </section>
+
     <footer class="site-footer">
-      <span data-i18n="footerNote">Criaturas Evolutivas v2 — Física 2D con normales + neuroevolución topológica y MAP-Elites en JS puro</span>
+      <span data-i18n="footerNote">Criaturas Evolutivas v3 — Física terrestre/acuática + cerebro recurrente + Hildebrand + filogenia + Arena Karl Sims</span>
       <a href="https://github.com/Andres-DLT/criaturas-evolutivas" target="_blank" rel="noopener noreferrer" data-i18n="footerRepo">Código fuente en GitHub</a>
     </footer>
   </div>

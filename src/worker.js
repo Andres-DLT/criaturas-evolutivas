@@ -1,10 +1,10 @@
 /**
- * Web Worker en segundo plano para Criaturas Evolutivas v2.
- * Ejecuta lotes de evolución (Turbo +10/+50 gen y entrenamiento de criatura esculpida)
- * sin congelar el hilo principal de renderizado a 60 FPS.
+ * Web Worker en segundo plano para Criaturas Evolutivas v3.
+ * Ejecuta lotes de evolución (Turbo +10/+50 gen, entrenamiento de criatura esculpida
+ * y coevolución competitiva Karl Sims en la Arena) sin bloquear el hilo principal.
  */
 
-import { EvolutionEngine, cloneGenome, roundGenome } from './evolution.js';
+import { EvolutionEngine, ArenaCoEvolution, cloneGenome, roundGenome } from './evolution.js';
 
 let activeJobId = 0;
 
@@ -21,7 +21,7 @@ self.onmessage = (ev) => {
     const jobId = ++activeJobId;
     const {
       requestId,
-      mode, // 'turbo' | 'trainCustom'
+      mode,
       generations = 10,
       durationSec = 7.0,
       populationSize = 18,
@@ -35,6 +35,7 @@ self.onmessage = (ev) => {
       initialHistory = [],
       initialSnapshots = [],
       initialNiches = {},
+      initialPhylogeny = null,
     } = msg;
 
     const eng = new EvolutionEngine({
@@ -49,6 +50,7 @@ self.onmessage = (ev) => {
       initialHistory,
       initialSnapshots,
       initialNiches,
+      initialPhylogeny,
     });
 
     const stepChunk = (done) => {
@@ -64,11 +66,13 @@ self.onmessage = (ev) => {
             fitness: eng.bestEver.fitness,
             efficiency: eng.bestEver.efficiency,
             metric: eng.bestEver.metric,
+            gait: eng.bestEver.gait,
           },
           population: eng.population.slice(0, 8).map((p) => roundGenome(p.genome)),
           history: eng.history,
           snapshots: eng.snapshots,
           niches: eng.niches,
+          phylogeny: eng.phylogeny,
         });
         return;
       }
@@ -88,14 +92,66 @@ self.onmessage = (ev) => {
           fitness: eng.bestEver.fitness,
           efficiency: eng.bestEver.efficiency,
           metric: eng.bestEver.metric,
+          gait: eng.bestEver.gait,
         },
         niches: eng.niches,
+        phylogeny: eng.phylogeny,
       });
 
-      // Ceder el bucle del worker brevemente para permitir cancelación instantánea
       setTimeout(() => stepChunk(nextDone), 0);
     };
 
     stepChunk(0);
+    return;
+  }
+
+  if (msg.type === 'coEvolveArena') {
+    const jobId = ++activeJobId;
+    const {
+      requestId,
+      rounds = 12,
+      durationSec = 6.2,
+      populationSize = 10,
+      arenaMode = 'sumo',
+      seed = 2026,
+      baseLeft = null,
+      baseRight = null,
+      mutateTopology = true,
+    } = msg;
+
+    const co = new ArenaCoEvolution({
+      populationSize,
+      arenaMode,
+      seed,
+      baseLeft,
+      baseRight,
+      mutateTopology,
+    });
+
+    const stepRound = (done) => {
+      if (jobId !== activeJobId) return;
+      if (done >= rounds) {
+        self.postMessage({
+          type: 'arenaDone',
+          requestId,
+          rounds,
+          champLeft: roundGenome(co.champLeft),
+          champRight: roundGenome(co.champRight),
+        });
+        return;
+      }
+      const res = co.evolveOneRound(durationSec);
+      const nextDone = done + 1;
+      self.postMessage({
+        type: 'arenaProgress',
+        requestId,
+        done: nextDone,
+        total: rounds,
+        ...res,
+      });
+      setTimeout(() => stepRound(nextDone), 0);
+    };
+
+    stepRound(0);
   }
 };
