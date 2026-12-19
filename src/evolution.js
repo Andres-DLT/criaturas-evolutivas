@@ -597,11 +597,66 @@ export function getMorphNicheId(genome) {
   return 'compleja';
 }
 
+/** Resume de forma educativa y visual qué mutaciones ocurrieron entre un padre y su hijo. */
+export function describeGenomeDiff(parent, child, didCrossover = false) {
+  const tags = [];
+  if (didCrossover) tags.push('crossover');
+  const pNodes = parent.nodes.length;
+  const cNodes = child.nodes.length;
+  const pMusc = parent.links.filter((l) => l.isMuscle).length;
+  const cMusc = child.links.filter((l) => l.isMuscle).length;
+  const pLinks = parent.links.length;
+  const cLinks = child.links.length;
+
+  let changedNodeIdx = -1;
+  let changedLinkIdx = -1;
+
+  if (cNodes > pNodes) {
+    tags.push('topo_add_node');
+    changedNodeIdx = cNodes - 1;
+    changedLinkIdx = cLinks - 1;
+  } else if (cNodes < pNodes) {
+    tags.push('topo_del_node');
+  } else if (cMusc > pMusc) {
+    tags.push('topo_add_muscle');
+    for (let i = 0; i < cLinks; i++) {
+      if (child.links[i].isMuscle && (!parent.links[i] || !parent.links[i].isMuscle)) {
+        changedLinkIdx = i;
+        break;
+      }
+    }
+  } else if (cMusc < pMusc) {
+    tags.push('topo_del_muscle');
+  } else if (cLinks !== pLinks) {
+    tags.push('topo_link');
+    changedLinkIdx = cLinks - 1;
+  }
+
+  // Detectar cambio de geometría / masa / agarre
+  let maxGeomDelta = 0;
+  for (let i = 0; i < Math.min(pNodes, cNodes); i++) {
+    const d = Math.hypot(child.nodes[i].x - parent.nodes[i].x, child.nodes[i].y - parent.nodes[i].y);
+    if (d > maxGeomDelta) {
+      maxGeomDelta = d;
+      if (changedNodeIdx < 0 && d > 0.03) changedNodeIdx = i;
+    }
+  }
+  if (maxGeomDelta > 0.03) tags.push('body');
+
+  if (Math.abs((child.brain?.freq ?? 0) - (parent.brain?.freq ?? 0)) > 0.12) {
+    tags.push('freq');
+  }
+  tags.push('brain');
+
+  return { tags: tags.slice(0, 3), changedNodeIdx, changedLinkIdx };
+}
+
 /**
  * Población evolutiva determinista con:
  *  - Elitismo + selección por torneo + cruce + mutación topológica + memoria recurrente
  *  - Archivo MAP-Elites (ligera, media, compleja, eficiente)
  *  - Árbol Filogenético vivo (`phylogeny`) con ramificaciones de linaje clicables
+ *  - Registro visual del último nacimiento (`lastBirth`: Padre A × Padre B -> Hijo mutado)
  */
 export class EvolutionEngine {
   constructor({
@@ -618,6 +673,7 @@ export class EvolutionEngine {
     initialSnapshots = null,
     initialNiches = null,
     initialPhylogeny = null,
+    initialLastBirth = null,
   } = {}) {
     this.populationSize = populationSize;
     this.terrainId = terrainId;
@@ -628,6 +684,7 @@ export class EvolutionEngine {
     this.generation = initialGeneration;
     this.history = initialHistory ? [...initialHistory] : [];
     this.snapshots = initialSnapshots ? initialSnapshots.map((s) => ({ ...s, genome: cloneGenome(s.genome) })) : [];
+    this.lastBirth = initialLastBirth || null;
     this.niches = {};
     if (initialNiches) {
       for (const [k, v] of Object.entries(initialNiches)) {
@@ -895,12 +952,19 @@ export class EvolutionEngine {
       return winner.genome;
     };
 
+    let recordedBirth = null;
+    const pTopA = this.population[0];
+    const pTopB = this.population[1] || this.population[0];
+
     while (nextPop.length < this.populationSize) {
-      const p1 = pickParent();
+      const isShowcaseBirth = !recordedBirth;
+      const p1 = isShowcaseBirth ? pTopA.genome : pickParent();
       let base = p1;
-      if (this.rng.next() < 0.38) {
-        const p2 = pickParent();
+      let didCross = false;
+      if (isShowcaseBirth || this.rng.next() < 0.38) {
+        const p2 = isShowcaseBirth ? pTopB.genome : pickParent();
         base = crossoverGenomes(p1, p2, this.rng);
+        didCross = true;
       }
       const child = mutateGenome(base, this.rng, {
         mutateBody: this.mutateBody,
@@ -908,9 +972,24 @@ export class EvolutionEngine {
         rate: 0.23,
         strength: 0.34,
       });
+      if (isShowcaseBirth) {
+        const diff = describeGenomeDiff(pTopA.genome, child, didCross);
+        recordedBirth = {
+          gen: this.generation,
+          parentA: roundGenome(pTopA.genome),
+          fitA: Number(pTopA.fitness.toFixed(1)),
+          parentB: roundGenome(pTopB.genome),
+          fitB: Number(pTopB.fitness.toFixed(1)),
+          child: roundGenome(child),
+          tags: diff.tags,
+          changedNodeIdx: diff.changedNodeIdx,
+          changedLinkIdx: diff.changedLinkIdx,
+        };
+      }
       nextPop.push({ genome: child, fitness: 0, efficiency: 0, metric: 0, gait: 'trote' });
     }
 
+    if (recordedBirth) this.lastBirth = recordedBirth;
     this.population = nextPop;
     return histEntry;
   }

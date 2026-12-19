@@ -161,6 +161,37 @@ export class CreatureEditor {
     return null;
   }
 
+  /** Añade refuerzos diagonales (huesos) entre los pares más cercanos hasta cumplir rigidez de Maxwell (E >= 2V - 3). */
+  autoBraceTriangles() {
+    const n = this.nodes.length;
+    const needed = Math.max(3, n * 2 - 3);
+    if (n < 3 || this.links.length >= needed) return 0;
+
+    const pairs = [];
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        const exists = this.links.some((l) => (l.a === i && l.b === j) || (l.a === j && l.b === i));
+        if (!exists) {
+          const d = Math.hypot(this.nodes[i].x - this.nodes[j].x, this.nodes[i].y - this.nodes[j].y);
+          pairs.push({ a: i, b: j, d });
+        }
+      }
+    }
+    pairs.sort((u, v) => u.d - v.d);
+    if (!pairs.length) return 0;
+
+    this._pushHistory();
+    let added = 0;
+    for (const p of pairs) {
+      if (this.links.length >= needed) break;
+      this.links.push({ a: p.a, b: p.b, isMuscle: false, amp: 0.34, stiffness: 440 });
+      added++;
+    }
+    this.draw();
+    this.onChange?.();
+    return added;
+  }
+
   startGravityTest(label = 'PRUEBA GRAVEDAD') {
     if (this.nodes.length < 2) return;
     this._testLabel = label;

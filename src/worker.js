@@ -73,6 +73,7 @@ self.onmessage = (ev) => {
           snapshots: eng.snapshots,
           niches: eng.niches,
           phylogeny: eng.phylogeny,
+          lastBirth: eng.lastBirth,
         });
         return;
       }
@@ -96,6 +97,7 @@ self.onmessage = (ev) => {
         },
         niches: eng.niches,
         phylogeny: eng.phylogeny,
+        lastBirth: eng.lastBirth,
       });
 
       setTimeout(() => stepChunk(nextDone), 0);

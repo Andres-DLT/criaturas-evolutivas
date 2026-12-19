@@ -112,6 +112,7 @@ if (!isMainThread) {
         snapshots: selectMilestones(eng.snapshots, 7),
         niches: eng.niches,
         phylogeny: eng.phylogeny.map((sp) => ({ ...sp, genome: roundGenome(sp.genome) })),
+        lastBirth: eng.lastBirth,
       },
     });
   }

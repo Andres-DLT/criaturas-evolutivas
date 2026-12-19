@@ -1,10 +1,18 @@
-# Criaturas Evolutivas v3
+# Criaturas Evolutivas v3.5
 
 **Demo en vivo:** [https://andres-dlt.github.io/criaturas-evolutivas/](https://andres-dlt.github.io/criaturas-evolutivas/)
 
-Secuela biomecánica de [`carreteras-neuronales`](https://github.com/Andres-DLT/carreteras-neuronales) e inspirada en *Evolved Virtual Creatures* (Karl Sims, 1994): motor de **física 2D terrestre, acuática y anfibia**, **Mano de Dios** interactiva, **neuroevolución topológica con memoria recurrente**, **diagrama de marcha Hildebrand**, **árbol filogenético de especies** y **Arena competitiva Karl Sims con colisión cuerpo a cuerpo** — todo en JavaScript puro sin dependencias externas.
+Secuela biomecánica de [`carreteras-neuronales`](https://github.com/Andres-DLT/carreteras-neuronales) e inspirada en *Evolved Virtual Creatures* (Karl Sims, 1994): **laboratorio visual e interactivo** para aprender cómo la evolución diseña cuerpos, músculos y cerebros desde cero — todo en JavaScript puro sin dependencias externas.
 
-## Qué incluye v3
+## Experiencia educativa y visual (v3.5)
+
+- **Modo Guiado vs. Laboratorio completo:** arranca con una interfaz limpia enfocada en aprender viendo y tocando; el laboratorio completo (MAP-Elites, filogenia, perturbaciones y Worker +50) queda a 1 clic.
+- **5 experimentos guiados en 30 segundos:** física de músculos y gravedad lunar, cerebro con visión láser y cirugía de músculos, comparativa lado a lado **Gen 1 (sin entrenar) vs. Campeona**, adaptación anfibia en Triatlón con diagrama Hildebrand y coevolución en Arena Karl Sims.
+- **Genética visual (`Padre A × Padre B → Hijo Mutado`):** diagrama con mini-siluetas anatómicas reales que resalta en ámbar cada mutación al pulsar **`+1 gen paso a paso`**.
+- **Leyendas cromáticas, bandas agrupadas en el cerebro (`RITMO` / `CUERPO` / `VISIÓN`) y fichas `? Explicación`** en cada instrumento.
+- **Asistente biomecánico en el Editor:** guía en 3 pasos, diagnóstico en vivo (conectividad, músculos, agarre y regla de triangulación de Maxwell) y botón **Reforzar triángulos**.
+
+## Motor científico completo (v3)
 
 1. **Arena Karl Sims de coevolución competitiva (`Modo 4`):**
    - Colisión física real nodo ↔ nodo y nodo ↔ segmento entre dos criaturas y contra un balón elástico.

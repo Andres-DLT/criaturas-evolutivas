@@ -154,6 +154,10 @@ test('mutación topológica, memoria recurrente, MAP-Elites y árbol filogenéti
   assert.ok(r1.niches >= 2);
   assert.ok(r1.phylo >= 2, 'El árbol filogenético debería registrar ramificaciones evolutivas');
   assert.equal(Object.keys(TEMPLATES).length, 4);
+
+  const engCheck = new EvolutionEngine({ populationSize: 10, terrainId: 'llano', seed: 55 });
+  engCheck.evolveOneGeneration(3.5);
+  assert.ok(engCheck.lastBirth?.parentA && engCheck.lastBirth?.child && Array.isArray(engCheck.lastBirth.tags));
 });
 
 test('codificación y decodificación de URL #creature preserva anatomía y memoria recurrente', () => {
@@ -199,6 +203,9 @@ test('champions.json v3 contiene las 8 campeonas + Arena Karl Sims, filogenia y 
   const htmlIds = new Set(Array.from(html.matchAll(/\bid="([^"]+)"/g), (m) => m[1]));
   for (const [, refId] of appJs.matchAll(/\bid\('([^']+)'\)/g)) {
     assert.ok(htmlIds.has(refId), `ID faltante en index.html: ${refId}`);
+  }
+  for (const [, helpId] of html.matchAll(/data-help="([^"]+)"/g)) {
+    assert.ok(htmlIds.has(helpId), `Drawer de ayuda faltante en index.html: ${helpId}`);
   }
   for (const [, key] of html.matchAll(/data-i18n="([^"]+)"/g)) {
     assert.ok(key in I18N.es && key in I18N.en, `Clave i18n faltante: ${key}`);

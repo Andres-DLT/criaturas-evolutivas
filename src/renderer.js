@@ -63,6 +63,7 @@ export function drawTrackScene(
     finishX = null,
     dark = false,
     raceLabels = null,
+    compareLabels = null,
     leaderTag = 'LÍDER',
     finishTag = 'META',
     showVectors = true,
@@ -255,7 +256,7 @@ export function drawTrackScene(
     }
   }
 
-  const focusBody = raceLabels ? bodies[1] : bodies[leaderIdx];
+  const focusBody = raceLabels || compareLabels ? bodies[1] : bodies[leaderIdx];
 
   // Estela del centro de masa + 3 rayos láser telemétricos (+1m, +2.2m, +3.6m)
   if (showVectors && focusBody) {
@@ -462,6 +463,34 @@ export function drawTrackScene(
       bodies[0] && bodies[1] && Math.abs(toX(bodies[0].centerOfMass().x) - toX(bodies[1].centerOfMass().x)) < 135 * dpr;
     if (bodies[0]) drawCreature(bodies[0], 0.92, p.cobalt, raceLabels[0], closeX ? -18 * dpr : 0, false);
     if (bodies[1]) drawCreature(bodies[1], 1.0, null, raceLabels[1], 0, true);
+  } else if (compareLabels) {
+    // Comparativa educativa: bodies[0] = Gen 1 (gris pizarra), bodies[1] = Campeona (a todo color)
+    const x0 = bodies[0] ? toX(bodies[0].centerOfMass().x) : 0;
+    const x1 = bodies[1] ? toX(bodies[1].centerOfMass().x) : 0;
+    const closeX = bodies[0] && bodies[1] && Math.abs(x0 - x1) < 150 * dpr;
+    if (bodies[0]) {
+      const offLeft = x0 < 95 * dpr;
+      drawCreature(bodies[0], 0.78, p.faint, offLeft ? null : compareLabels[0], closeX ? -19 * dpr : 0, false);
+      if (offLeft) {
+        const badgeText = `◀ ${compareLabels[0]} · ${bodies[0].distance.toFixed(1)}m`;
+        ctx.save();
+        ctx.font = `700 ${9.5 * dpr}px "IBM Plex Mono", monospace`;
+        const tw = ctx.measureText(badgeText).width + 14 * dpr;
+        ctx.fillStyle = dark ? 'rgba(35,32,28,0.9)' : 'rgba(252,251,247,0.92)';
+        ctx.strokeStyle = p.faint;
+        ctx.lineWidth = 1.2 * dpr;
+        ctx.beginPath();
+        ctx.roundRect(10 * dpr, H * 0.42, tw, 22 * dpr, 6 * dpr);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = p.ink;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(badgeText, 17 * dpr, H * 0.42 + 11 * dpr);
+        ctx.restore();
+      }
+    }
+    if (bodies[1]) drawCreature(bodies[1], 1.0, null, compareLabels[1], 0, true);
   } else {
     bodies.forEach((b, idx) => {
       if (idx === leaderIdx) return;
@@ -473,8 +502,9 @@ export function drawTrackScene(
   }
 
   // Correa elástica de la Mano de Dios cuando el usuario sujeta un nodo en vivo
-  if (env?.grab && bodies[leaderIdx]?.nodes[env.grab.nodeIdx]) {
-    const gp = bodies[leaderIdx].nodes[env.grab.nodeIdx];
+  const grabTarget = compareLabels ? bodies[1] : bodies[leaderIdx];
+  if (env?.grab && grabTarget?.nodes[env.grab.nodeIdx]) {
+    const gp = grabTarget.nodes[env.grab.nodeIdx];
     const gx = toX(gp.x);
     const gy = toY(gp.y);
     const mx = toX(env.grab.wx);
@@ -540,16 +570,23 @@ function drawWaterPolygon(ctx, pts, p) {
 }
 
 /**
- * Red neuronal interactiva (14 sensores -> capa oculta con memoria recurrente -> músculos).
+ * Red neuronal interactiva con bandas visuales agrupadas (RITMO / CUERPO / ENTORNO)
+ * para entender a simple vista qué entra, qué recuerda y qué músculo mueve.
  */
 export function drawBrainActivations(
   canvas,
   body,
-  { dark = false, muscLabel = 'MÚSC', hover = null } = {},
+  {
+    dark = false,
+    muscLabel = 'MÚSC',
+    colLabels = null,
+    groupLabels = ['RITMO', 'CUERPO', 'ENTORNO'],
+    hover = null,
+  } = {},
 ) {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const W = Math.round(320 * dpr);
-  const H = Math.round(196 * dpr);
+  const H = Math.round(202 * dpr);
   if (canvas.width !== W || canvas.height !== H) {
     canvas.width = W;
     canvas.height = H;
@@ -561,9 +598,9 @@ export function drawBrainActivations(
   if (!body) return null;
 
   const cols = [
-    { arr: body.lastInputs, x: W * 0.17, lbl: 'IN (14)' },
-    { arr: body.lastHidden, x: W * 0.51, lbl: 'H · REC' },
-    { arr: body.lastOutputs, x: W * 0.83, lbl: muscLabel },
+    { arr: body.lastInputs, x: W * 0.25, lbl: colLabels?.[0] || 'SENSORES' },
+    { arr: body.lastHidden, x: W * 0.56, lbl: colLabels?.[1] || 'MEMORIA' },
+    { arr: body.lastOutputs, x: W * 0.85, lbl: colLabels?.[2] || muscLabel },
   ];
 
   const coords = cols.map((col, colIdx) => {
@@ -573,13 +610,39 @@ export function drawBrainActivations(
     return Array.from({ length: n }, (_, i) => ({
       x: col.x,
       y: n === 1 ? H / 2 : padY + (i / (n - 1)) * span,
-      r: (colIdx === 2 ? 5.4 : 3.9) * dpr,
+      r: (colIdx === 2 ? 5.3 : 3.8) * dpr,
       idx: i,
       val: col.arr[i] ?? 0,
       recW: colIdx === 1 ? (body.genome?.brain?.wh?.[i] ?? 0) : 0,
       ablated: colIdx === 2 && body.disabledMuscles?.has(i),
     }));
   });
+
+  // Bandas visuales agrupando los 14 sensores en 3 categorías legibles (RITMO / CUERPO / ENTORNO)
+  const inPts = coords[0];
+  if (inPts.length >= 14) {
+    const groups = [
+      { start: 0, end: 3, label: groupLabels[0] || 'RITMO', color: p.cobalt },
+      { start: 4, end: 8, label: groupLabels[1] || 'CUERPO', color: p.extend },
+      { start: 9, end: 13, label: groupLabels[2] || 'ENTORNO', color: p.ochre },
+    ];
+    for (const gr of groups) {
+      const yTop = inPts[gr.start].y - 5 * dpr;
+      const yBot = inPts[gr.end].y + 5 * dpr;
+      const yMid = (yTop + yBot) * 0.5;
+      ctx.save();
+      ctx.fillStyle = gr.color;
+      ctx.globalAlpha = dark ? 0.14 : 0.08;
+      ctx.fillRect(5 * dpr, yTop, W * 0.24 - 6 * dpr, yBot - yTop);
+      ctx.globalAlpha = 0.85;
+      ctx.fillRect(5 * dpr, yTop, 2.6 * dpr, yBot - yTop);
+      ctx.font = `700 ${6.8 * dpr}px "IBM Plex Mono", monospace`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(gr.label, 10 * dpr, yMid);
+      ctx.restore();
+    }
+  }
 
   for (let c = 0; c < 2; c++) {
     for (const a of coords[c]) {
@@ -603,14 +666,13 @@ export function drawBrainActivations(
   }
 
   coords.forEach((layer, li) => {
-    ctx.font = `600 ${8.0 * dpr}px "IBM Plex Mono", monospace`;
+    ctx.font = `600 ${7.8 * dpr}px "IBM Plex Mono", monospace`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = p.faint;
     ctx.fillText(cols[li].lbl, cols[li].x, 12 * dpr);
 
     for (const n of layer) {
-      // Arco de memoria recurrente en neuronas ocultas
       if (li === 1 && Math.abs(n.recW) > 0.14) {
         ctx.save();
         ctx.strokeStyle = n.recW > 0 ? p.cobalt : p.contract;
@@ -655,15 +717,15 @@ export function drawBrainActivations(
         ctx.globalAlpha = 1;
       }
 
-      ctx.font = `500 ${7.1 * dpr}px "IBM Plex Mono", monospace`;
+      ctx.font = `500 ${6.9 * dpr}px "IBM Plex Mono", monospace`;
       ctx.textBaseline = 'middle';
       ctx.fillStyle = isHovered ? p.ink : p.faint;
       if (li === 0) {
         ctx.textAlign = 'right';
-        ctx.fillText(SENSOR_SHORT[n.idx] ?? String(n.idx), n.x - 7 * dpr, n.y);
+        ctx.fillText(SENSOR_SHORT[n.idx] ?? String(n.idx), n.x - 6 * dpr, n.y);
       } else if (li === 2) {
         ctx.textAlign = 'left';
-        ctx.fillText(`M${n.idx + 1}`, n.x + 8 * dpr, n.y);
+        ctx.fillText(`M${n.idx + 1}`, n.x + 7.5 * dpr, n.y);
       }
     }
   });
@@ -672,12 +734,16 @@ export function drawBrainActivations(
 }
 
 /**
- * Diagrama biomecánico de pisadas Hildebrand (contactos suelo / agua en el tiempo).
+ * Diagrama biomecánico de pisadas Hildebrand con leyenda clara (Apoyo %, Suelo, Agua, Aire).
  */
-export function drawGaitDiagram(canvas, body, { dark = false, gaitText = 'TROTE' } = {}) {
+export function drawGaitDiagram(
+  canvas,
+  body,
+  { dark = false, gaitText = 'TROTE', stanceLabel = 'Apoyo', legendLabels = ['Suelo', 'Agua'] } = {},
+) {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const W = Math.round(320 * dpr);
-  const H = Math.round(108 * dpr);
+  const H = Math.round(118 * dpr);
   if (canvas.width !== W || canvas.height !== H) {
     canvas.width = W;
     canvas.height = H;
@@ -692,12 +758,11 @@ export function drawGaitDiagram(canvas, body, { dark = false, gaitText = 'TROTE'
   const padL = 28 * dpr;
   const padR = 10 * dpr;
   const padT = 20 * dpr;
-  const padB = 8 * dpr;
+  const padB = 18 * dpr;
   const pw = W - padL - padR;
   const ph = H - padT - padB;
   const rowH = ph / Math.max(1, numNodes);
 
-  // Encabezado: clasificación de marcha + factor de apoyo (duty factor)
   let contactCount = 0;
   let totalSlots = 0;
   for (const f of body.gaitHistory) {
@@ -708,16 +773,16 @@ export function drawGaitDiagram(canvas, body, { dark = false, gaitText = 'TROTE'
   }
   const dutyPct = totalSlots ? Math.round((contactCount / totalSlots) * 100) : 0;
 
-  ctx.font = `700 ${8.5 * dpr}px "IBM Plex Mono", monospace`;
+  ctx.font = `700 ${8.3 * dpr}px "IBM Plex Mono", monospace`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
   ctx.fillStyle = p.cobalt;
   ctx.fillText(gaitText, padL, 5 * dpr);
 
   ctx.textAlign = 'right';
-  ctx.font = `500 ${8.0 * dpr}px "IBM Plex Mono", monospace`;
+  ctx.font = `500 ${7.8 * dpr}px "IBM Plex Mono", monospace`;
   ctx.fillStyle = p.faint;
-  ctx.fillText(`Duty ${dutyPct}%`, W - padR, 5 * dpr);
+  ctx.fillText(`${stanceLabel}: ${dutyPct}%`, W - padR, 5 * dpr);
 
   const hist = body.gaitHistory;
   const maxCols = 120;
@@ -751,6 +816,177 @@ export function drawGaitDiagram(canvas, body, { dark = false, gaitText = 'TROTE'
       );
     }
   }
+
+  // Mini leyenda al pie
+  const ly = H - 10 * dpr;
+  ctx.font = `500 ${7.2 * dpr}px "IBM Plex Mono", monospace`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = p.ochre;
+  ctx.fillRect(padL, ly - 3 * dpr, 7 * dpr, 6 * dpr);
+  ctx.fillStyle = p.faint;
+  ctx.fillText(legendLabels[0] || 'Suelo', padL + 10 * dpr, ly);
+
+  ctx.fillStyle = p.extend;
+  ctx.fillRect(padL + 56 * dpr, ly - 3 * dpr, 7 * dpr, 6 * dpr);
+  ctx.fillStyle = p.faint;
+  ctx.fillText(legendLabels[1] || 'Agua', padL + 66 * dpr, ly);
+}
+
+/**
+ * Diagrama visual educativo: "¿Cómo nace la siguiente generación?"
+ * Dibuja Padre A × Padre B -> Hijo Mutado con mini-siluetas anatómicas reales
+ * resaltando en ámbar la pieza mutada del hijo.
+ */
+export function drawGeneticsRecipe(
+  canvas,
+  birth,
+  {
+    dark = false,
+    labels = { parentA: 'Padre A', parentB: 'Padre B', child: 'Hijo mutado', cross: 'Cruce', mutate: '+ Mutación' },
+  } = {},
+) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const W = Math.round(780 * dpr);
+  const H = Math.round(130 * dpr);
+  if (canvas.width !== W || canvas.height !== H) {
+    canvas.width = W;
+    canvas.height = H;
+  }
+  const p = pal(dark);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = dark ? '#23201c' : '#ffffff';
+  ctx.fillRect(0, 0, W, H);
+  if (!birth?.parentA || !birth?.child) return;
+
+  const drawMiniBox = (cx, cy, bw, bh, genome, title, sub, accentColor, hiNode = -1, hiLink = -1) => {
+    ctx.save();
+    ctx.fillStyle = dark ? '#1b1916' : '#f8f5ee';
+    ctx.strokeStyle = accentColor;
+    ctx.lineWidth = 1.6 * dpr;
+    ctx.beginPath();
+    ctx.roundRect(cx - bw / 2, cy - bh / 2, bw, bh, 9 * dpr);
+    ctx.fill();
+    ctx.stroke();
+
+    // Título superior
+    ctx.font = `700 ${9 * dpr}px "IBM Plex Mono", monospace`;
+    ctx.fillStyle = accentColor;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText(title, cx, cy - bh / 2 + 7 * dpr);
+
+    // Mini-silueta biomecánica
+    const ns = genome.nodes;
+    const minX = Math.min(...ns.map((n) => n.x));
+    const maxX = Math.max(...ns.map((n) => n.x));
+    const minY = Math.min(...ns.map((n) => n.y));
+    const maxY = Math.max(...ns.map((n) => n.y));
+    const span = Math.max(1.2, maxX - minX, maxY - minY);
+    const scale = (bh * 0.44) / span;
+    const midX = (minX + maxX) * 0.5;
+    const midY = (minY + maxY) * 0.5;
+    const scx = cx;
+    const scy = cy + 2 * dpr;
+
+    genome.links.forEach((lk, idx) => {
+      const a = ns[lk.a];
+      const b = ns[lk.b];
+      if (!a || !b) return;
+      const ax = scx + (a.x - midX) * scale;
+      const ay = scy - (a.y - midY) * scale;
+      const bx = scx + (b.x - midX) * scale;
+      const by = scy - (b.y - midY) * scale;
+      if (idx === hiLink) {
+        ctx.strokeStyle = p.ochre;
+        ctx.lineWidth = 6 * dpr;
+        ctx.globalAlpha = 0.45;
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(bx, by);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+      ctx.strokeStyle = lk.isMuscle ? p.contract : p.bone;
+      ctx.lineWidth = (lk.isMuscle ? 2.5 : 1.7) * dpr;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
+      ctx.stroke();
+    });
+
+    ns.forEach((n, idx) => {
+      const nx = scx + (n.x - midX) * scale;
+      const ny = scy - (n.y - midY) * scale;
+      if (idx === hiNode) {
+        ctx.beginPath();
+        ctx.arc(nx, ny, 6.2 * dpr, 0, Math.PI * 2);
+        ctx.strokeStyle = p.ochre;
+        ctx.lineWidth = 2 * dpr;
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(nx, ny, 3.0 * dpr, 0, Math.PI * 2);
+      ctx.fillStyle = idx === hiNode ? p.ochre : p.ink;
+      ctx.fill();
+    });
+
+    // Subtítulo inferior
+    ctx.font = `600 ${8.2 * dpr}px "IBM Plex Mono", monospace`;
+    ctx.fillStyle = p.faint;
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(sub, cx, cy + bh / 2 - 6 * dpr);
+    ctx.restore();
+  };
+
+  const bw = 185 * dpr;
+  const bh = 104 * dpr;
+  const cy = H * 0.5;
+  const xA = W * 0.16;
+  const xB = W * 0.47;
+  const xC = W * 0.83;
+
+  const pB = birth.parentB || birth.parentA;
+  const subA = `${birth.fitA?.toFixed(1) ?? '—'} m · ${birth.parentA.nodes.length}m/${birth.parentA.links.filter((l) => l.isMuscle).length}M`;
+  const subB = `${birth.fitB?.toFixed(1) ?? '—'} m · ${pB.nodes.length}m/${pB.links.filter((l) => l.isMuscle).length}M`;
+  const subC = `Gen ${birth.gen + 1} · ${birth.child.nodes.length}m/${birth.child.links.filter((l) => l.isMuscle).length}M`;
+
+  drawMiniBox(xA, cy, bw, bh, birth.parentA, labels.parentA, subA, p.cobalt);
+  drawMiniBox(xB, cy, bw, bh, pB, labels.parentB, subB, p.extend);
+  drawMiniBox(xC, cy, bw + 18 * dpr, bh, birth.child, labels.child, subC, p.contract, birth.changedNodeIdx, birth.changedLinkIdx);
+
+  // Símbolo de Cruce (×) entre Padre A y Padre B
+  const midAB = (xA + xB) * 0.5;
+  ctx.fillStyle = p.ink;
+  ctx.font = `700 ${17 * dpr}px "IBM Plex Sans", sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('×', midAB, cy - 5 * dpr);
+  ctx.font = `600 ${7.8 * dpr}px "IBM Plex Mono", monospace`;
+  ctx.fillStyle = p.faint;
+  ctx.fillText(labels.cross, midAB, cy + 16 * dpr);
+
+  // Flecha (+ Mutación) hacia el Hijo
+  const arrStart = xB + bw / 2 + 8 * dpr;
+  const arrEnd = xC - (bw + 18 * dpr) / 2 - 10 * dpr;
+  ctx.strokeStyle = p.ochre;
+  ctx.lineWidth = 2.2 * dpr;
+  ctx.beginPath();
+  ctx.moveTo(arrStart, cy);
+  ctx.lineTo(arrEnd, cy);
+  ctx.stroke();
+  ctx.fillStyle = p.ochre;
+  ctx.beginPath();
+  ctx.moveTo(arrEnd + 5 * dpr, cy);
+  ctx.lineTo(arrEnd - 3 * dpr, cy - 5 * dpr);
+  ctx.lineTo(arrEnd - 3 * dpr, cy + 5 * dpr);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.font = `700 ${8 * dpr}px "IBM Plex Mono", monospace`;
+  ctx.textAlign = 'center';
+  ctx.fillText(labels.mutate, (arrStart + arrEnd) * 0.5, cy - 12 * dpr);
 }
 
 /**
