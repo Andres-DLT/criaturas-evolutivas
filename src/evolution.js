@@ -132,6 +132,25 @@ export const TEMPLATES = {
 };
 
 export const NICHE_IDS = ['ligera', 'media', 'compleja', 'eficiente'];
+export const ATLAS_SIZE = 5;
+
+export function getAtlasCoords(genome, efficiency = 0) {
+  const col = Math.max(0, Math.min(ATLAS_SIZE - 1, (genome?.nodes?.length ?? 5) - 3));
+  const row = Math.max(0, Math.min(ATLAS_SIZE - 1, Math.floor(Math.max(0, efficiency) / 2.2)));
+  return { col, row, key: `${col},${row}` };
+}
+
+export function mergeAtlasGrids(target = {}, incoming = {}) {
+  const out = { ...target };
+  if (!incoming || typeof incoming !== 'object') return out;
+  for (const [k, cell] of Object.entries(incoming)) {
+    if (!cell?.genome) continue;
+    if (!out[k] || cell.fitness > out[k].fitness) {
+      out[k] = { ...cell, genome: roundGenome(cell.genome) };
+    }
+  }
+  return out;
+}
 
 export function morphSignature(genome) {
   const m = genome.links.filter((l) => l.isMuscle).length;
@@ -148,6 +167,12 @@ export function createBrain(numMuscles, rng = new PRNG(2026)) {
   const phaseShift = Array.from({ length: outCount }, (_, i) =>
     Number(((i / outCount) * Math.PI * 1.5 + rng.normal(0.25)).toFixed(3)),
   );
+  const hebb = {
+    eta: Math.max(0.06, Math.min(0.65, 0.26 + rng.normal(0.1))),
+    a: Math.max(-1.0, Math.min(1.2, 0.55 + rng.normal(0.25))),
+    b: Math.max(-0.6, Math.min(0.6, 0.08 + rng.normal(0.15))),
+    c: Math.max(-0.6, Math.min(0.6, -0.06 + rng.normal(0.15))),
+  };
   return {
     inputSize: INPUT_SIZE,
     hiddenSize: HIDDEN_SIZE,
@@ -158,6 +183,7 @@ export function createBrain(numMuscles, rng = new PRNG(2026)) {
     w2,
     b2,
     phaseShift,
+    hebb,
   };
 }
 
@@ -187,6 +213,7 @@ export function createGenomeFromTemplate(templateId, rng = new PRNG(2026)) {
 }
 
 export function cloneGenome(g) {
+  const hb = g.brain.hebb || { eta: 0.28, a: 0.58, b: 0.08, c: -0.06 };
   return {
     templateId: g.templateId || 'custom',
     lineageId: g.lineageId || 'sp-1',
@@ -213,6 +240,12 @@ export function cloneGenome(g) {
       w2: [...g.brain.w2],
       b2: [...g.brain.b2],
       phaseShift: g.brain.phaseShift ? [...g.brain.phaseShift] : new Array(g.brain.b2.length).fill(0),
+      hebb: {
+        eta: hb.eta ?? 0.28,
+        a: hb.a ?? 0.58,
+        b: hb.b ?? 0.08,
+        c: hb.c ?? -0.06,
+      },
     },
   };
 }
@@ -332,6 +365,9 @@ export function ensureValidGenome(genome, rng = new PRNG(2026)) {
   } else if (g.brain.phaseShift.length > mCount) {
     g.brain.phaseShift.length = mCount;
   }
+  if (!g.brain.hebb || typeof g.brain.hebb !== 'object') {
+    g.brain.hebb = { eta: 0.28, a: 0.58, b: 0.08, c: -0.06 };
+  }
 
   return g;
 }
@@ -351,7 +387,7 @@ function removeMuscleWeights(brain, slotIdx) {
   brain.phaseShift.splice(slotIdx, 1);
 }
 
-/** Cruce (crossover) entre dos padres preservando memoria recurrente y linaje. */
+/** Cruce (crossover) entre dos padres preservando memoria recurrente, regla Hebbiana y linaje. */
 export function crossoverGenomes(parentA, parentB, rng) {
   const child = cloneGenome(parentA);
   const H = child.brain.hiddenSize;
@@ -367,6 +403,12 @@ export function crossoverGenomes(parentA, parentB, rng) {
   }
   if (rng.next() < 0.5) {
     child.brain.freq = 0.5 * (child.brain.freq + parentB.brain.freq);
+  }
+  if (parentB.brain.hebb && rng.next() < 0.5) {
+    child.brain.hebb.eta = 0.5 * (child.brain.hebb.eta + (parentB.brain.hebb.eta ?? 0.28));
+    child.brain.hebb.a = 0.5 * (child.brain.hebb.a + (parentB.brain.hebb.a ?? 0.58));
+    child.brain.hebb.b = 0.5 * (child.brain.hebb.b + (parentB.brain.hebb.b ?? 0.08));
+    child.brain.hebb.c = 0.5 * (child.brain.hebb.c + (parentB.brain.hebb.c ?? -0.06));
   }
 
   const minOut = Math.min(child.brain.b2.length, parentB.brain.b2.length);
@@ -394,7 +436,7 @@ export function crossoverGenomes(parentA, parentB, rng) {
   return ensureValidGenome(child, rng);
 }
 
-/** Mutación conjunta de cerebro (pesos, memoria recurrente, desfase), cuerpo y topología. */
+/** Mutación conjunta de cerebro (pesos, memoria recurrente, plasticidad Hebbiana, desfase), cuerpo y topología. */
 export function mutateGenome(
   parent,
   rng,
@@ -418,6 +460,12 @@ export function mutateGenome(
 
   if (rng.next() < 0.35) {
     g.brain.freq = Math.max(2.0, Math.min(9.5, g.brain.freq + rng.normal(0.52)));
+  }
+  if (rng.next() < 0.32 && g.brain.hebb) {
+    g.brain.hebb.eta = Math.max(0.04, Math.min(0.75, g.brain.hebb.eta + rng.normal(0.07)));
+    g.brain.hebb.a = Math.max(-1.2, Math.min(1.4, g.brain.hebb.a + rng.normal(0.16)));
+    g.brain.hebb.b = Math.max(-0.8, Math.min(0.8, g.brain.hebb.b + rng.normal(0.1)));
+    g.brain.hebb.c = Math.max(-0.8, Math.min(0.8, g.brain.hebb.c + rng.normal(0.1)));
   }
 
   if (mutateBody) {
@@ -553,6 +601,14 @@ export function roundGenome(genome) {
       w2: genome.brain.w2.map(r),
       b2: genome.brain.b2.map(r),
       phaseShift: (genome.brain.phaseShift || new Array(genome.brain.b2.length).fill(0)).map(r),
+      hebb: genome.brain.hebb
+        ? {
+            eta: r(genome.brain.hebb.eta ?? 0.28),
+            a: r(genome.brain.hebb.a ?? 0.58),
+            b: r(genome.brain.hebb.b ?? 0.08),
+            c: r(genome.brain.hebb.c ?? -0.06),
+          }
+        : { eta: 0.28, a: 0.58, b: 0.08, c: -0.06 },
     },
   };
 }
@@ -672,6 +728,7 @@ export class EvolutionEngine {
     initialHistory = null,
     initialSnapshots = null,
     initialNiches = null,
+    initialAtlas = null,
     initialPhylogeny = null,
     initialLastBirth = null,
   } = {}) {
@@ -689,6 +746,12 @@ export class EvolutionEngine {
     if (initialNiches) {
       for (const [k, v] of Object.entries(initialNiches)) {
         if (v?.genome) this.niches[k] = { ...v, genome: cloneGenome(v.genome) };
+      }
+    }
+    this.atlasGrid = {};
+    if (initialAtlas) {
+      for (const [k, v] of Object.entries(initialAtlas)) {
+        if (v?.genome) this.atlasGrid[k] = { ...v, genome: cloneGenome(v.genome) };
       }
     }
 
@@ -768,6 +831,26 @@ export class EvolutionEngine {
     if (!cur || val > cur[scoreField]) {
       this.niches[nicheId] = {
         nicheId,
+        gen: this.generation,
+        fitness: Number(ind.fitness.toFixed(2)),
+        metric: Number((ind.metric ?? ind.fitness).toFixed(2)),
+        efficiency: Number((ind.efficiency ?? 0).toFixed(2)),
+        gait: ind.gait || 'trote',
+        nodes: ind.genome.nodes.length,
+        muscles: ind.genome.links.filter((l) => l.isMuscle).length,
+        genome: roundGenome(ind.genome),
+      };
+    }
+  }
+
+  _updateAtlas(ind) {
+    const { col, row, key } = getAtlasCoords(ind.genome, ind.efficiency);
+    const cur = this.atlasGrid[key];
+    if (!cur || ind.fitness > cur.fitness) {
+      this.atlasGrid[key] = {
+        col,
+        row,
+        key,
         gen: this.generation,
         fitness: Number(ind.fitness.toFixed(2)),
         metric: Number((ind.metric ?? ind.fitness).toFixed(2)),
@@ -884,6 +967,7 @@ export class EvolutionEngine {
       if (ind.fitness > 2.0) {
         this._updateNiche('eficiente', ind, 'efficiency');
       }
+      this._updateAtlas(ind);
     }
 
     this._recordPhylogenyEvents(prevBestFitness);
@@ -925,7 +1009,8 @@ export class EvolutionEngine {
     }
 
     if (this.mutateBody && this.mutateTopology) {
-      const nichePool = Object.values(this.niches);
+      const atlasCells = Object.values(this.atlasGrid);
+      const nichePool = atlasCells.length > 2 ? atlasCells : Object.values(this.niches);
       if (nichePool.length > 1 && nextPop.length < this.populationSize) {
         const pick = nichePool[this.generation % nichePool.length];
         nextPop.push({

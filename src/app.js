@@ -36,10 +36,24 @@ import {
   drawBrainActivations,
   drawGaitDiagram,
   drawGeneticsRecipe,
+  drawMapElitesAtlas,
   drawPhylogenyTree,
   drawFitnessChart,
   drawArenaScene,
+  drawEcosystemScene,
+  drawLotkaVolterraChart,
 } from './renderer.js';
+import { ParallelIslandPool } from './worker_pool.js';
+import { EcosystemWorld } from './ecosystem.js';
+import {
+  CreatureBody3D,
+  EvolutionEngine3D,
+  createGenome3DFromTemplate,
+  extrude2DTo3D,
+  cloneGenome3D,
+  roundGenome3D,
+} from './physics3d.js';
+import { Scene3DViewer } from './renderer3d.js';
 import { CreatureEditor } from './editor.js';
 import { createTranslator } from './i18n.js';
 
@@ -76,6 +90,7 @@ const LESSONS = [
   { title: 'l3Title', body: 'l3Body', action: 'l3Action' },
   { title: 'l4Title', body: 'l4Body', action: 'l4Action' },
   { title: 'l5Title', body: 'l5Body', action: 'l5Action' },
+  { title: 'l6Title', body: 'l6Body', action: 'l6Action' },
 ];
 
 class CriaturasApp {
@@ -83,15 +98,17 @@ class CriaturasApp {
     this.i18n = createTranslator('es');
     this.theme = 'light';
     this.viewMode = 'guided'; // 'guided' | 'lab'
-    this.mode = 'evolve'; // 'evolve' | 'editor' | 'race' | 'arena'
+    this.mode = 'evolve'; // 'evolve' | 'editor' | 'race' | 'arena' | 'ecosystem' | 'lab3d'
     this.terrainId = 'llano';
     this.taskId = 'velocidad';
     this.speedMult = 1;
     this.isPaused = false;
     this.mutateTopology = true;
     this.showVectors = true;
+    this.plasticityEnabled = true;
+    this.hydrostaticEnabled = true;
 
-    // Educativo: 5 lecciones + comparativa Gen 1 vs. Campeona
+    // Educativo: 6 lecciones + comparativa Gen 1 vs. Campeona
     this.currentLesson = 0;
     this.completedLessons = new Set();
     this.lessonsVisible = true;
@@ -110,13 +127,15 @@ class CriaturasApp {
     this.simTimer = 0;
     this.cameraX = 0;
 
-    // Caja de cristal: cerebro, filogenia, curva de fitness y nichos
+    // Caja de cristal: cerebro, filogenia, curva de fitness, nichos y Atlas 5x5 MAP-Elites
     this.brainLayout = null;
     this.brainHover = null;
     this.fitnessLayout = null;
     this.phyloBoxes = [];
+    this.atlasCells = [];
     this.inspectedGen = null;
     this.activeNicheId = null;
+    this.activeAtlasKey = null;
     this.activeSpeciesId = null;
 
     // Criatura esculpida + duelo en pista
@@ -134,9 +153,25 @@ class CriaturasApp {
     this.arenaView = null;
     this.arenaGrab = null;
 
+    // Modo 5: Ecosistema Vivo
+    this.ecoWorld = null;
+    this.ecoView = null;
+    this.ecoGrab = null;
+    this.ecoSpeed = 1;
+
+    // Modo 6: Laboratorio 3D (Three.js)
+    this.lab3dTpl = 'cuadrupedo3d';
+    this.lab3dGenome = null;
+    this.lab3dGen = 0;
+    this.lab3dBody = null;
+    this.lab3dViewer = null;
+    this.lab3dTimer = 0;
+    this._pushSign = 1;
+
     this.statusState = { key: 'statusPopFresh', vars: {} };
 
     this.worker = null;
+    this.islandPool = null;
     this.workerBusy = false;
     this._workerReqId = 0;
     this._fallbackCancel = false;
@@ -158,9 +193,11 @@ class CriaturasApp {
         this.worker.onerror = () => {
           this.worker = null;
         };
+        this.islandPool = new ParallelIslandPool(new URL('./worker.js', import.meta.url));
       }
     } catch {
       this.worker = null;
+      this.islandPool = null;
     }
   }
 
@@ -230,6 +267,8 @@ class CriaturasApp {
       timelineReadout: id('timeline-readout'),
       btnBackLatest: id('btn-back-latest'),
       nichesGrid: id('niches-grid'),
+      atlasCanvas: id('atlas-canvas'),
+      atlasReadout: id('atlas-readout'),
       phylogenyCanvas: id('phylogeny-canvas'),
       phylogenyReadout: id('phylogeny-readout'),
 
@@ -241,6 +280,8 @@ class CriaturasApp {
       btnResetPop: id('btn-reset-pop'),
       chkTopology: id('chk-topology'),
       chkVectors: id('chk-vectors'),
+      chkPlasticity: id('chk-plasticity'),
+      chkHydrostatic: id('chk-hydrostatic'),
       gravitySelect: id('gravity-select'),
       windSelect: id('wind-select'),
       btnDropCrate: id('btn-drop-crate'),
@@ -302,6 +343,38 @@ class CriaturasApp {
       arenaProgressFill: id('arena-progress-fill'),
       btnCancelArena: id('btn-cancel-arena'),
       arenaScoreboard: id('arena-scoreboard'),
+
+      // Modo 5: Ecosistema Vivo
+      ecoCanvas: id('eco-canvas'),
+      ecoChartCanvas: id('eco-chart-canvas'),
+      btnEcoFood: id('btn-eco-food'),
+      btnEcoHerb: id('btn-eco-herb'),
+      btnEcoPred: id('btn-eco-pred'),
+      btnEcoReset: id('btn-eco-reset'),
+      ecoSpeedSelect: id('eco-speed-select'),
+      ecoHerbVal: id('eco-herb-val'),
+      ecoPredVal: id('eco-pred-val'),
+      ecoFoodVal: id('eco-food-val'),
+      ecoBirthsVal: id('eco-births-val'),
+      ecoDeathsVal: id('eco-deaths-val'),
+      ecoMaxgenVal: id('eco-maxgen-val'),
+
+      // Modo 6: Laboratorio 3D
+      canvas3dWrap: id('canvas3d-wrap'),
+      lab3dTplSelect: id('lab3d-tpl-select'),
+      btnPush3d: id('btn-push-3d'),
+      btnEvolve3d: id('btn-evolve-3d'),
+      btnExtrude2d: id('btn-extrude-2d'),
+      btnReset3d: id('btn-reset-3d'),
+      btnCam3d: id('btn-cam-3d'),
+      lab3dProgressWrap: id('lab3d-progress-wrap'),
+      lab3dProgressText: id('lab3d-progress-text'),
+      lab3dProgressFill: id('lab3d-progress-fill'),
+      btnCancel3d: id('btn-cancel-3d'),
+      m3dDist: id('m3d-dist'),
+      m3dPitch: id('m3d-pitch'),
+      m3dRoll: id('m3d-roll'),
+      m3dStab: id('m3d-stab'),
     };
   }
 
@@ -343,7 +416,7 @@ class CriaturasApp {
       this.compareGen1 = false;
       this._syncCompareButton();
       this.terrainId = this.el.terrainSelect.value;
-      if (this.terrainId === 'estanque' || this.terrainId === 'triatlon') {
+      if (this.terrainId === 'estanque' || this.terrainId === 'triatlon' || this.terrainId === 'biomas') {
         this.taskId = 'velocidad';
         this.el.taskSelect.value = 'velocidad';
       }
@@ -392,6 +465,18 @@ class CriaturasApp {
     this.el.chkVectors.addEventListener('change', () => {
       this.showVectors = this.el.chkVectors.checked;
     });
+    this.el.chkPlasticity.addEventListener('change', () => {
+      this.plasticityEnabled = this.el.chkPlasticity.checked;
+      if (!this.plasticityEnabled) {
+        for (const b of this.liveBodies) {
+          b.deltaW2.fill(0);
+          b.plasticityNorm = 0;
+        }
+      }
+    });
+    this.el.chkHydrostatic.addEventListener('change', () => {
+      this.hydrostaticEnabled = this.el.chkHydrostatic.checked;
+    });
     this.el.gravitySelect.addEventListener('change', () => {
       this.gravityScale = Number(this.el.gravitySelect.value);
     });
@@ -421,6 +506,7 @@ class CriaturasApp {
     this.el.btnCancelWorker.addEventListener('click', () => this._cancelWorker());
     this.el.btnCancelRaceTrain.addEventListener('click', () => this._cancelWorker());
     this.el.btnCancelArena.addEventListener('click', () => this._cancelWorker());
+    this.el.btnCancel3d.addEventListener('click', () => this._cancelWorker());
 
     // Mano de Dios en pista
     this.el.evolveCanvas.addEventListener('pointerdown', (ev) => {
@@ -449,10 +535,16 @@ class CriaturasApp {
         this.arenaGrab.wx = wx;
         this.arenaGrab.wy = wy;
       }
+      if (this.ecoGrab && this.ecoView) {
+        const { wx, wy } = this.ecoView.toWorld(ev.clientX, ev.clientY);
+        this.ecoGrab.wx = wx;
+        this.ecoGrab.wy = Math.max(0.15, wy);
+      }
     });
     window.addEventListener('pointerup', () => {
       this.trackGrab = null;
       this.arenaGrab = null;
+      this.ecoGrab = null;
     });
 
     // Cerebro caja de cristal
@@ -468,6 +560,7 @@ class CriaturasApp {
       this._updateBrainReadout();
     });
 
+    this.el.atlasCanvas.addEventListener('click', (ev) => this._onAtlasClick(ev));
     this.el.phylogenyCanvas.addEventListener('click', (ev) => this._onPhylogenyClick(ev));
     this.el.fitnessCanvas.addEventListener('click', (ev) => this._onFitnessChartClick(ev));
     this.el.btnBackLatest.addEventListener('click', () => this._exitArchiveMode());
@@ -587,6 +680,81 @@ class CriaturasApp {
       if (best) this.arenaGrab = best;
     });
 
+    // Modo 5: Ecosistema Vivo
+    this.el.btnEcoFood.addEventListener('click', () => {
+      this._ensureEcosystem();
+      for (let i = 0; i < 3; i++) {
+        this.ecoWorld.dropFoodAt((Math.random() * 2 - 1) * 10.5, 36);
+      }
+    });
+    this.el.btnEcoHerb.addEventListener('click', () => {
+      this._ensureEcosystem();
+      this.ecoWorld.spawnOrganism('herbivore', null, null, Math.max(1, this.ecoWorld.maxGen));
+    });
+    this.el.btnEcoPred.addEventListener('click', () => {
+      this._ensureEcosystem();
+      this.ecoWorld.spawnOrganism('predator', null, null, Math.max(1, this.ecoWorld.maxGen));
+    });
+    this.el.btnEcoReset.addEventListener('click', () => {
+      this._ensureEcosystem();
+      this.ecoWorld.reset();
+    });
+    this.el.ecoSpeedSelect.addEventListener('change', () => {
+      this.ecoSpeed = Number(this.el.ecoSpeedSelect.value) || 1;
+    });
+    this.el.ecoCanvas.addEventListener('pointerdown', (ev) => {
+      if (!this.ecoView || !this.ecoWorld) return;
+      const { wx, wy } = this.ecoView.toWorld(ev.clientX, ev.clientY);
+      let hit = null;
+      let bestD = 0.95;
+      for (const org of this.ecoWorld.organisms) {
+        org.body.nodes.forEach((pt, idx) => {
+          const d = Math.hypot(pt.x - wx, pt.y - wy);
+          if (d < bestD) {
+            bestD = d;
+            hit = { orgId: org.id, nodeIdx: idx, wx, wy };
+          }
+        });
+      }
+      if (hit) this.ecoGrab = hit;
+      else this.ecoWorld.dropFoodAt(wx, 36);
+    });
+
+    // Modo 6: Laboratorio 3D
+    this.el.lab3dTplSelect.addEventListener('change', () => {
+      this._cancelWorker();
+      const val = this.el.lab3dTplSelect.value;
+      if (val === 'extruded2d') return;
+      const extOpt = this.el.lab3dTplSelect.querySelector('option[value="extruded2d"]');
+      if (extOpt) extOpt.hidden = true;
+      this.lab3dTpl = val;
+      this.load3DChampion(this.lab3dTpl);
+    });
+    this.el.btnPush3d.addEventListener('click', () => {
+      if (!this.lab3dBody) return;
+      this._pushSign = -this._pushSign;
+      this.lab3dBody.applyLateralPush(4.5 * this._pushSign);
+      this._setStatus('status3dPushed');
+    });
+    this.el.btnExtrude2d.addEventListener('click', () => {
+      this._cancelWorker();
+      const g2d = this.editor.exportGenome(Date.now() & 0xffff);
+      this.lab3dGenome = extrude2DTo3D(g2d, new PRNG(Date.now() & 0xffff));
+      this.lab3dGen = 0;
+      const extOpt = this.el.lab3dTplSelect.querySelector('option[value="extruded2d"]');
+      if (extOpt) extOpt.hidden = false;
+      this.el.lab3dTplSelect.value = 'extruded2d';
+      this.start3DRun();
+      this._setStatus('status3dExtruded', { n: this.lab3dGenome.nodes.length });
+    });
+    this.el.btnEvolve3d.addEventListener('click', () => this.run3DEvolution(10));
+    this.el.btnReset3d.addEventListener('click', () => this.start3DRun());
+    this.el.btnCam3d.addEventListener('click', () => this.lab3dViewer?.resetCamera());
+
+    window.addEventListener('resize', () => {
+      if (this.mode === 'lab3d') this.lab3dViewer?.resize();
+    });
+
     window.addEventListener('keydown', (ev) => {
       if (this.mode !== 'editor') return;
       if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z') {
@@ -608,6 +776,7 @@ class CriaturasApp {
     if (this.viewMode === 'lab') {
       this.el.envBar.classList.remove('is-lesson-open');
       this.el.cardGait.classList.remove('is-lesson-open');
+      this._redrawAtlas();
       this._redrawPhylogeny();
     }
     this._redrawGenetics();
@@ -646,7 +815,7 @@ class CriaturasApp {
       this.gravityScale = this.gravityScale < 0.5 ? 1.0 : 0.16;
       this.el.gravitySelect.value = String(this.gravityScale);
     } else if (this.currentLesson === 1) {
-      // Lección 2: Cerebro y láseres — pasar a obstáculos y paralizar M1 en vivo
+      // Lección 2: Cerebro y plasticidad Hebbiana — pasar a obstáculos y paralizar M1 en vivo
       this.switchMode('evolve');
       this.compareGen1 = false;
       this._syncCompareButton();
@@ -693,6 +862,9 @@ class CriaturasApp {
       this.arenaMode = 'sumo';
       this.el.arenaModeSelect.value = 'sumo';
       this.startArena();
+    } else if (this.currentLesson === 5) {
+      // Lección 6: Laboratorio 3D
+      this.switchMode('lab3d');
     }
   }
 
@@ -739,11 +911,13 @@ class CriaturasApp {
     this._syncCompareButton();
     this.inspectedGen = null;
     this.activeNicheId = null;
+    this.activeAtlasKey = null;
     this.el.btnBackLatest.hidden = true;
     this.engine.evolveOneGeneration(6.5);
     this.activeSpeciesId = this.engine.phylogeny[this.engine.phylogeny.length - 1]?.id ?? null;
     this._spawnGenerationBodies();
     this._renderNiches();
+    this._redrawAtlas();
     this._redrawGenetics();
     this._redrawPhylogeny();
     this._redrawFitness();
@@ -856,6 +1030,7 @@ class CriaturasApp {
   loadChampionForCurrent() {
     this.inspectedGen = null;
     this.activeNicheId = null;
+    this.activeAtlasKey = null;
     this.activeSpeciesId = null;
     this.el.btnBackLatest.hidden = true;
     const key = this._championKey();
@@ -874,9 +1049,24 @@ class CriaturasApp {
         initialSnapshots:
           champ.snapshots || [{ gen: champ.generations, fitness: champ.fitness, bestEver: champ.fitness, genome: champ.genome }],
         initialNiches: champ.niches || {},
+        initialAtlas: champ.atlasGrid || {},
         initialPhylogeny: champ.phylogeny || null,
         initialLastBirth: champ.lastBirth || null,
       });
+      // Si un preset anterior no tenía atlasGrid poblado, sembrarlo desde sus nichos
+      if (Object.keys(this.engine.atlasGrid).length === 0 && champ.niches) {
+        for (const item of Object.values(champ.niches)) {
+          if (item?.genome) {
+            this.engine._updateAtlas({
+              genome: item.genome,
+              fitness: item.fitness ?? 0,
+              metric: item.metric ?? item.fitness ?? 0,
+              efficiency: item.efficiency ?? 2,
+              gait: item.gait || 'trote',
+            });
+          }
+        }
+      }
       this.engine.bestEver = {
         genome: ensureValidGenome(champ.genome),
         fitness: champ.fitness,
@@ -892,6 +1082,7 @@ class CriaturasApp {
     }
     this._spawnGenerationBodies();
     this._renderNiches();
+    this._redrawAtlas();
     this._redrawGenetics();
     this._redrawPhylogeny();
     this._redrawFitness();
@@ -900,6 +1091,7 @@ class CriaturasApp {
   resetFreshPopulation() {
     this.inspectedGen = null;
     this.activeNicheId = null;
+    this.activeAtlasKey = null;
     this.activeSpeciesId = null;
     this.el.btnBackLatest.hidden = true;
     const tpl =
@@ -921,6 +1113,7 @@ class CriaturasApp {
     this.activeSpeciesId = this.engine.phylogeny[0]?.id ?? null;
     this._spawnGenerationBodies();
     this._renderNiches();
+    this._redrawAtlas();
     this._redrawGenetics();
     this._redrawPhylogeny();
     this._redrawFitness();
@@ -952,6 +1145,43 @@ class CriaturasApp {
       selectedGen: this.inspectedGen,
       unit: 'm',
     });
+  }
+
+  _redrawAtlas() {
+    if (!this.engine || !this.el.atlasCanvas) return;
+    this.atlasCells = drawMapElitesAtlas(this.el.atlasCanvas, this.engine.atlasGrid, {
+      dark: this.theme === 'dark',
+      activeKey: this.activeAtlasKey,
+      xTitle: this.i18n.t('atlasXTitle'),
+      yTitle: this.i18n.t('atlasYTitle'),
+    });
+  }
+
+  _onAtlasClick(ev) {
+    if (!this.atlasCells.length) return;
+    const rect = this.el.atlasCanvas.getBoundingClientRect();
+    const W = this.atlasCells[0].W;
+    const H = this.atlasCells[0].H;
+    const sx = ((ev.clientX - rect.left) / Math.max(1, rect.width)) * W;
+    const sy = ((ev.clientY - rect.top) / Math.max(1, rect.height)) * H;
+
+    const hit = this.atlasCells.find((c) => sx >= c.x && sx <= c.x + c.w && sy >= c.y && sy <= c.y + c.h);
+    if (!hit) return;
+
+    this.compareGen1 = false;
+    this._syncCompareButton();
+    this.inspectedGen = null;
+    this.activeNicheId = null;
+    this.activeAtlasKey = hit.key;
+    this.el.btnBackLatest.hidden = false;
+    this._spawnGenerationBodies(hit.cell.genome);
+    this._setStatus('statusAtlasLoaded', {
+      c: hit.cell.nodes,
+      e: (hit.cell.efficiency ?? 0).toFixed(1),
+      d: hit.cell.fitness.toFixed(1),
+    });
+    this._renderNiches();
+    this._redrawAtlas();
   }
 
   _redrawPhylogeny() {
@@ -986,10 +1216,12 @@ class CriaturasApp {
     this.activeSpeciesId = hit.id;
     this.inspectedGen = hit.gen;
     this.activeNicheId = null;
+    this.activeAtlasKey = null;
     this.el.btnBackLatest.hidden = false;
     this._spawnGenerationBodies(hit.genome);
     this._setStatus('statusPhyloLoaded', { sig: hit.sig, g: hit.gen, d: hit.fitness.toFixed(1) });
     this._renderNiches();
+    this._redrawAtlas();
     this._redrawPhylogeny();
     this._redrawFitness();
   }
@@ -1018,11 +1250,13 @@ class CriaturasApp {
           this.compareGen1 = false;
           this._syncCompareButton();
           this.inspectedGen = null;
+          this.activeAtlasKey = null;
           this.el.btnBackLatest.hidden = true;
           this.activeNicheId = nicheId;
           this._spawnGenerationBodies(item.genome);
           this._setStatus('statusNicheLoaded', { name: title, d: item.fitness.toFixed(1) });
           this._renderNiches();
+          this._redrawAtlas();
           this._redrawFitness();
         });
       } else {
@@ -1095,9 +1329,12 @@ class CriaturasApp {
     } else if (leader.disabledMuscles.size > 0) {
       this.el.brainReadout.textContent = this.i18n
         .t('brainAblatedCount')
-        .replace('{n}', String(leader.disabledMuscles.size));
+        .replace('{n}', String(leader.disabledMuscles.size))
+        .replace('{p}', (leader.plasticityNorm || 0).toFixed(2));
     } else {
-      this.el.brainReadout.textContent = this.i18n.t('brainHint');
+      const hint = this.i18n.t('brainHint');
+      const pn = leader.plasticityNorm || 0;
+      this.el.brainReadout.textContent = this.plasticityEnabled && pn > 0.01 ? `${hint} (|Δw|=${pn.toFixed(2)})` : hint;
     }
   }
 
@@ -1118,23 +1355,27 @@ class CriaturasApp {
     this._syncCompareButton();
     this.inspectedGen = snap.gen;
     this.activeNicheId = null;
+    this.activeAtlasKey = null;
     this.el.btnBackLatest.hidden = false;
     this._spawnGenerationBodies(snap.genome);
     this._setStatus('statusArchive', { g: snap.gen, d: snap.fitness.toFixed(1) });
     this.el.timelineReadout.textContent = `Gen ${snap.gen} · ${snap.fitness.toFixed(1)} m`;
     this._renderNiches();
+    this._redrawAtlas();
     this._redrawFitness();
   }
 
   _exitArchiveMode() {
     this.inspectedGen = null;
     this.activeNicheId = null;
+    this.activeAtlasKey = null;
     this.activeSpeciesId = this.engine?.phylogeny?.[this.engine.phylogeny.length - 1]?.id ?? null;
     this.el.btnBackLatest.hidden = true;
     this.el.timelineReadout.textContent = this.i18n.t('fitnessHint');
     this._spawnGenerationBodies();
     this._setStatus('statusGenRecord', { g: this.engine.generation, d: this.engine.bestEver.fitness.toFixed(1) });
     this._renderNiches();
+    this._redrawAtlas();
     this._redrawPhylogeny();
     this._redrawFitness();
   }
@@ -1144,9 +1385,11 @@ class CriaturasApp {
     this._fallbackCancel = true;
     this.workerBusy = false;
     if (this.worker) this.worker.postMessage({ type: 'cancel' });
+    if (this.islandPool) this.islandPool.cancel();
     this.el.workerProgressWrap.hidden = true;
     this.el.raceProgressWrap.hidden = true;
     this.el.arenaProgressWrap.hidden = true;
+    this.el.lab3dProgressWrap.hidden = true;
   }
 
   _runWorkerBatch(payload, { progressWrap = null, progressFill = null, onProgress, onDone }) {
@@ -1161,14 +1404,59 @@ class CriaturasApp {
       this.worker.onmessage = (ev) => {
         const msg = ev.data;
         if (!msg || msg.requestId !== requestId) return;
-        if (msg.type === 'progress' || msg.type === 'arenaProgress') {
+        if (msg.type === 'progress' || msg.type === 'arenaProgress' || msg.type === 'progress3D') {
           onProgress?.(msg);
-        } else if (msg.type === 'done' || msg.type === 'arenaDone') {
+        } else if (msg.type === 'done' || msg.type === 'arenaDone' || msg.type === 'done3D') {
           this.workerBusy = false;
           onDone?.(msg);
         }
       };
       this.worker.postMessage({ requestId, ...payload });
+      return;
+    }
+
+    if (payload.type === 'evolve3DBatch') {
+      const eng3d = new EvolutionEngine3D({
+        populationSize: payload.populationSize,
+        templateId: payload.templateId,
+        seed: payload.seed,
+        baseGenome: payload.baseGenome,
+        initialGeneration: payload.initialGeneration,
+        mutateBody: payload.mutateBody,
+      });
+      let done = 0;
+      const step3d = () => {
+        if (this._fallbackCancel || requestId !== this._workerReqId) return;
+        if (done >= payload.generations) {
+          this.workerBusy = false;
+          onDone?.({
+            generation: eng3d.generation,
+            bestEver: {
+              genome: roundGenome3D(eng3d.bestEver.genome),
+              fitness: Number(eng3d.bestEver.fitness.toFixed(2)),
+              distance: Number(eng3d.bestEver.distance.toFixed(2)),
+              uprightness: eng3d.bestEver.uprightness,
+            },
+          });
+          return;
+        }
+        const entry = eng3d.evolveOneGeneration(payload.durationSec);
+        done += 1;
+        onProgress?.({
+          done,
+          total: payload.generations,
+          generation: eng3d.generation,
+          entry,
+          bestEver: {
+            genome: roundGenome3D(eng3d.bestEver.genome),
+            fitness: Number(eng3d.bestEver.fitness.toFixed(2)),
+            distance: Number(eng3d.bestEver.distance.toFixed(2)),
+            uprightness: eng3d.bestEver.uprightness,
+          },
+        });
+        setTimeout(step3d, 0);
+      };
+      setTimeout(step3d, 0);
       return;
     }
 
@@ -1210,6 +1498,7 @@ class CriaturasApp {
       initialHistory: payload.initialHistory,
       initialSnapshots: payload.initialSnapshots,
       initialNiches: payload.initialNiches,
+      initialAtlas: payload.initialAtlas,
       initialPhylogeny: payload.initialPhylogeny,
     });
     let done = 0;
@@ -1225,6 +1514,7 @@ class CriaturasApp {
           history: eng.history,
           snapshots: eng.snapshots,
           niches: eng.niches,
+          atlasGrid: eng.atlasGrid,
           phylogeny: eng.phylogeny,
           lastBirth: eng.lastBirth,
         });
@@ -1239,6 +1529,7 @@ class CriaturasApp {
         histEntry,
         bestEver: { ...eng.bestEver, genome: cloneGenome(eng.bestEver.genome) },
         niches: eng.niches,
+        atlasGrid: eng.atlasGrid,
         phylogeny: eng.phylogeny,
         lastBirth: eng.lastBirth,
       });
@@ -1253,73 +1544,125 @@ class CriaturasApp {
     this._syncCompareButton();
     this.inspectedGen = null;
     this.activeNicheId = null;
+    this.activeAtlasKey = null;
     this.el.btnBackLatest.hidden = true;
 
-    this._runWorkerBatch(
-      {
-        type: 'evolveBatch',
-        mode: 'turbo',
-        generations: count,
-        durationSec: 7.0,
-        populationSize: 18,
-        terrainId: this.terrainId,
-        taskId: this.taskId,
-        mutateBody: true,
-        mutateTopology: this.mutateTopology,
-        seed: (Date.now() & 0xffff) || 2026,
-        baseGenome: this.engine.bestEver.genome,
-        initialGeneration: this.engine.generation,
-        initialHistory: this.engine.history,
-        initialSnapshots: this.engine.snapshots,
-        initialNiches: this.engine.niches,
-        initialPhylogeny: this.engine.phylogeny,
-      },
-      {
-        progressWrap: this.el.workerProgressWrap,
-        progressFill: this.el.workerProgressFill,
+    const batchPayload = {
+      type: 'evolveBatch',
+      mode: 'turbo',
+      generations: count,
+      durationSec: 7.0,
+      populationSize: 18,
+      terrainId: this.terrainId,
+      taskId: this.taskId,
+      mutateBody: true,
+      mutateTopology: this.mutateTopology,
+      seed: (Date.now() & 0xffff) || 2026,
+      baseGenome: this.engine.bestEver.genome,
+      initialGeneration: this.engine.generation,
+      initialHistory: this.engine.history,
+      initialSnapshots: this.engine.snapshots,
+      initialNiches: this.engine.niches,
+      initialAtlas: this.engine.atlasGrid,
+      initialPhylogeny: this.engine.phylogeny,
+    };
+
+    const applyDone = (res) => {
+      this.workerBusy = false;
+      this.el.workerProgressWrap.hidden = true;
+      this.engine.generation = res.generation;
+      this.engine.bestEver = res.bestEver;
+      this.engine.population = res.population.map((g) => ({ genome: g, fitness: 0, efficiency: 0, metric: 0 }));
+      this.engine.history = res.history;
+      this.engine.snapshots = res.snapshots;
+      this.engine.niches = res.niches;
+      if (res.atlasGrid) this.engine.atlasGrid = res.atlasGrid;
+      if (res.phylogeny) this.engine.phylogeny = res.phylogeny;
+      if (res.lastBirth) this.engine.lastBirth = res.lastBirth;
+      this.activeSpeciesId = this.engine.phylogeny[this.engine.phylogeny.length - 1]?.id ?? null;
+      this._spawnGenerationBodies();
+      this._renderNiches();
+      this._redrawAtlas();
+      this._redrawGenetics();
+      this._redrawPhylogeny();
+      this._redrawFitness();
+      this._setStatus('statusGenRecord', { g: res.generation, d: res.bestEver.fitness.toFixed(1) });
+    };
+
+    // En lotes grandes (+50 gen), lanzar pool multi-hilo de Islas Evolutivas en paralelo
+    if (count >= 20 && this.islandPool) {
+      this._cancelWorker();
+      this.el.workerProgressWrap.hidden = false;
+      this.el.workerProgressFill.style.width = '0%';
+      this.workerBusy = true;
+
+      const launched = this.islandPool.runIslands(batchPayload, {
         onProgress: (p) => {
-          const pct = Math.round((p.done / p.total) * 100);
+          const pct = Math.round((p.ratio ?? p.done / p.total) * 100);
           this.el.workerProgressFill.style.width = `${pct}%`;
           const msg = this.i18n
-            .t('statusEvolving')
+            .t('statusEvolvingIslands')
+            .replace('{n}', String(p.islandCount))
             .replace('{done}', String(p.done))
             .replace('{total}', String(p.total))
             .replace('{d}', p.bestEver.fitness.toFixed(1));
           this.el.workerProgressText.textContent = msg;
-          this._setStatus('statusEvolving', { done: p.done, total: p.total, d: p.bestEver.fitness.toFixed(1) });
+          this._setStatus('statusEvolvingIslands', {
+            n: p.islandCount,
+            done: p.done,
+            total: p.total,
+            d: p.bestEver.fitness.toFixed(1),
+          });
           this.engine.generation = p.generation;
-          this.engine.history.push(p.histEntry);
           this.engine.bestEver = p.bestEver;
           this.engine.niches = p.niches;
-          if (p.phylogeny) this.engine.phylogeny = p.phylogeny;
+          if (p.atlasGrid) this.engine.atlasGrid = p.atlasGrid;
           if (p.lastBirth) this.engine.lastBirth = p.lastBirth;
-          this._redrawFitness();
           if (p.done % 3 === 0) {
             this._renderNiches();
+            this._redrawAtlas();
             this._redrawGenetics();
-            this._redrawPhylogeny();
           }
         },
-        onDone: (res) => {
+        onDone: applyDone,
+        onError: () => {
+          this.workerBusy = false;
           this.el.workerProgressWrap.hidden = true;
-          this.engine.generation = res.generation;
-          this.engine.bestEver = res.bestEver;
-          this.engine.population = res.population.map((g) => ({ genome: g, fitness: 0, efficiency: 0, metric: 0 }));
-          this.engine.history = res.history;
-          this.engine.snapshots = res.snapshots;
-          this.engine.niches = res.niches;
-          if (res.phylogeny) this.engine.phylogeny = res.phylogeny;
-          if (res.lastBirth) this.engine.lastBirth = res.lastBirth;
-          this.activeSpeciesId = this.engine.phylogeny[this.engine.phylogeny.length - 1]?.id ?? null;
-          this._spawnGenerationBodies();
+        },
+      });
+      if (launched > 0) return;
+    }
+
+    this._runWorkerBatch(batchPayload, {
+      progressWrap: this.el.workerProgressWrap,
+      progressFill: this.el.workerProgressFill,
+      onProgress: (p) => {
+        const pct = Math.round((p.done / p.total) * 100);
+        this.el.workerProgressFill.style.width = `${pct}%`;
+        const msg = this.i18n
+          .t('statusEvolving')
+          .replace('{done}', String(p.done))
+          .replace('{total}', String(p.total))
+          .replace('{d}', p.bestEver.fitness.toFixed(1));
+        this.el.workerProgressText.textContent = msg;
+        this._setStatus('statusEvolving', { done: p.done, total: p.total, d: p.bestEver.fitness.toFixed(1) });
+        this.engine.generation = p.generation;
+        this.engine.history.push(p.histEntry);
+        this.engine.bestEver = p.bestEver;
+        this.engine.niches = p.niches;
+        if (p.atlasGrid) this.engine.atlasGrid = p.atlasGrid;
+        if (p.phylogeny) this.engine.phylogeny = p.phylogeny;
+        if (p.lastBirth) this.engine.lastBirth = p.lastBirth;
+        this._redrawFitness();
+        if (p.done % 3 === 0) {
           this._renderNiches();
+          this._redrawAtlas();
           this._redrawGenetics();
           this._redrawPhylogeny();
-          this._redrawFitness();
-          this._setStatus('statusGenRecord', { g: res.generation, d: res.bestEver.fitness.toFixed(1) });
-        },
+        }
       },
-    );
+      onDone: applyDone,
+    });
   }
 
   runArenaCoEvolution(rounds = 12) {
@@ -1387,7 +1730,112 @@ class CriaturasApp {
       if (!this.workerBusy) this.startRace();
     } else if (mode === 'arena') {
       if (!this.workerBusy) this.startArena();
+    } else if (mode === 'ecosystem') {
+      this._ensureEcosystem();
+    } else if (mode === 'lab3d') {
+      this._ensure3DLab();
     }
+  }
+
+  _ensureEcosystem() {
+    if (this.ecoWorld) return;
+    const seeds = [];
+    if (this.championsData?.champions) {
+      for (const k of ['llano', 'colinas', 'obstaculos']) {
+        const g = this.championsData.champions[k]?.genome;
+        if (g) seeds.push(g);
+      }
+    }
+    this.ecoWorld = new EcosystemWorld({ seed: 2026, seedGenomes: seeds });
+  }
+
+  _ensure3DLab() {
+    if (!this.lab3dViewer && this.el.canvas3dWrap) {
+      this.lab3dViewer = new Scene3DViewer(this.el.canvas3dWrap);
+      this.lab3dViewer.setTheme(this.theme === 'dark');
+    }
+    this.lab3dViewer?.resize();
+    if (!this.lab3dGenome) {
+      this.load3DChampion(this.lab3dTpl);
+    } else if (this.lab3dBody) {
+      this.lab3dViewer?.render(this.lab3dBody);
+    }
+  }
+
+  load3DChampion(tplId = 'cuadrupedo3d') {
+    this.lab3dTpl = tplId;
+    const preset = this.championsData?.champions3d?.[tplId];
+    if (preset?.genome) {
+      this.lab3dGenome = cloneGenome3D(preset.genome);
+      this.lab3dGen = preset.generations || 20;
+      this.start3DRun();
+      this._setStatus('status3dLoaded', { d: (preset.distance ?? preset.fitness ?? 0).toFixed(1), g: this.lab3dGen });
+    } else {
+      this.lab3dGenome = createGenome3DFromTemplate(tplId, new PRNG(2026));
+      this.lab3dGen = 0;
+      this.start3DRun();
+    }
+  }
+
+  start3DRun() {
+    if (!this.lab3dGenome) this.lab3dGenome = createGenome3DFromTemplate(this.lab3dTpl, new PRNG(2026));
+    this.lab3dBody = new CreatureBody3D(cloneGenome3D(this.lab3dGenome));
+    this.lab3dTimer = 0;
+    if (this.lab3dViewer) {
+      this.lab3dViewer.targetX = 0;
+      this.lab3dViewer.targetZ = 0;
+      this.lab3dViewer.render(this.lab3dBody);
+    }
+  }
+
+  run3DEvolution(generations = 10) {
+    if (!this.lab3dGenome) this.load3DChampion(this.lab3dTpl);
+    this._runWorkerBatch(
+      {
+        type: 'evolve3DBatch',
+        generations,
+        durationSec: 7.0,
+        populationSize: 16,
+        templateId: this.lab3dTpl,
+        seed: (Date.now() & 0xffff) || 303,
+        baseGenome: this.lab3dGenome,
+        initialGeneration: this.lab3dGen,
+        mutateBody: true,
+      },
+      {
+        progressWrap: this.el.lab3dProgressWrap,
+        progressFill: this.el.lab3dProgressFill,
+        onProgress: (p) => {
+          const pct = Math.round((p.done / p.total) * 100);
+          this.el.lab3dProgressFill.style.width = `${pct}%`;
+          const msg = this.i18n
+            .t('status3dEvolving')
+            .replace('{done}', String(p.done))
+            .replace('{total}', String(p.total))
+            .replace('{d}', (p.bestEver.distance ?? p.bestEver.fitness).toFixed(1));
+          this.el.lab3dProgressText.textContent = msg;
+          this._setStatus('status3dEvolving', {
+            done: p.done,
+            total: p.total,
+            d: (p.bestEver.distance ?? p.bestEver.fitness).toFixed(1),
+          });
+          this.lab3dGenome = cloneGenome3D(p.bestEver.genome);
+          this.lab3dGen = p.generation;
+          if (p.done === 1 || p.done % 4 === 0) this.start3DRun();
+        },
+        onDone: (res) => {
+          this.el.lab3dProgressWrap.hidden = true;
+          this.lab3dGenome = cloneGenome3D(res.bestEver.genome);
+          this.lab3dGen = res.generation;
+          this.start3DRun();
+          this._setStatus('status3dDone', {
+            g: res.generation,
+            d: (res.bestEver.distance ?? res.bestEver.fitness).toFixed(1),
+            u: res.bestEver.uprightness ?? 100,
+          });
+        },
+      },
+    );
   }
 
   _syncGravityButton() {
@@ -1618,6 +2066,7 @@ class CriaturasApp {
     this._updateEditorStats();
     this._renderPieceInspector(this.editor.getSelectedInfo());
     this._renderNiches();
+    this._redrawAtlas();
     this._redrawGenetics();
     this._redrawPhylogeny();
     this._updateBrainReadout();
@@ -1634,6 +2083,8 @@ class CriaturasApp {
     this.el.btnTheme.textContent = this.theme === 'light' ? this.i18n.t('themeDark') : this.i18n.t('themeLight');
     this.editor.dark = this.theme === 'dark';
     if (this.mode === 'editor') this.editor.draw();
+    this.lab3dViewer?.setTheme(this.theme === 'dark');
+    this._redrawAtlas();
     this._redrawGenetics();
     this._redrawPhylogeny();
     this._redrawFitness();
@@ -1696,6 +2147,8 @@ class CriaturasApp {
                 windX: this.windX,
                 crates: this.crates,
                 grab: idx === leadIdx ? this.trackGrab : null,
+                plasticity: this.plasticityEnabled,
+                hydrostatic: this.hydrostaticEnabled,
               });
             });
             this.simTimer += 1 / 60;
@@ -1704,11 +2157,12 @@ class CriaturasApp {
           if (this.simTimer >= 11.5 && !this.trackGrab) {
             if (this.compareGen1) {
               this._spawnCompareBodies();
-            } else if (this.inspectedGen === null && !this.activeNicheId && !this.workerBusy) {
+            } else if (this.inspectedGen === null && !this.activeNicheId && !this.activeAtlasKey && !this.workerBusy) {
               this.engine.evolveOneGeneration(7.0);
               this.activeSpeciesId = this.engine.phylogeny[this.engine.phylogeny.length - 1]?.id ?? null;
               this._spawnGenerationBodies();
               this._renderNiches();
+              this._redrawAtlas();
               this._redrawGenetics();
               this._redrawPhylogeny();
               this._redrawFitness();
@@ -1757,6 +2211,12 @@ class CriaturasApp {
             leaderTag: tag,
             finishTag: this.i18n.t('finishTag'),
             showVectors: this.showVectors,
+            showHydrostatic: this.hydrostaticEnabled,
+            biomeLabels: {
+              ice: this.i18n.t('biomeIce'),
+              trampoline: this.i18n.t('biomeTramp'),
+              mud: this.i18n.t('biomeMud'),
+            },
             highlightedMuscle: this.brainHover?.layer === 'output' ? this.brainHover.index : -1,
             env: {
               gravityScale: this.gravityScale,
@@ -1769,10 +2229,14 @@ class CriaturasApp {
 
           this._drawBrainFor(leader);
           this._drawGaitFor(leader);
-          if (this.brainHover) this._updateBrainReadout();
+          if (this.brainHover || Math.floor(this.simTimer * 4) !== Math.floor((this.simTimer - 1 / 60) * 4)) {
+            this._updateBrainReadout();
+          }
         } else if (this.mode === 'race' && this.raceBodies.length === 2) {
           if (!this.raceWinner) {
-            for (const b of this.raceBodies) b.step(1 / 60);
+            for (const b of this.raceBodies) {
+              b.step(1 / 60, { plasticity: this.plasticityEnabled, hydrostatic: this.hydrostaticEnabled });
+            }
             this.raceTimer += 1 / 60;
             if (this.taskId === 'velocidad') {
               if (this.raceBodies[0].distance >= finishLine) this.raceWinner = 'champ';
@@ -1796,6 +2260,12 @@ class CriaturasApp {
             raceLabels: [this.i18n.t('raceChampTag'), this.i18n.t('raceYoursTag')],
             finishTag: this.i18n.t('finishTag'),
             showVectors: this.showVectors,
+            showHydrostatic: this.hydrostaticEnabled,
+            biomeLabels: {
+              ice: this.i18n.t('biomeIce'),
+              trampoline: this.i18n.t('biomeTramp'),
+              mud: this.i18n.t('biomeMud'),
+            },
             env: { gravityScale: 1, windX: 0, time: this.raceTimer },
           });
 
@@ -1845,6 +2315,47 @@ class CriaturasApp {
             `<span><strong>${rightName}:</strong> ${sR} ${unit}</span>` +
             `<span>t = ${this.arenaSim.time.toFixed(1)}s</span>` +
             (winStr ? `<span class="race-win">${this.i18n.t('raceWinnerLabel')}: ${winStr}</span>` : '');
+        } else if (this.mode === 'ecosystem' && this.ecoWorld) {
+          for (let s = 0; s < this.ecoSpeed; s++) {
+            this.ecoWorld.step(1 / 60, {
+              grab: this.ecoGrab,
+              plasticity: this.plasticityEnabled,
+              hydrostatic: this.hydrostaticEnabled,
+            });
+          }
+          const c = this.ecoWorld.getCounts();
+          this.el.ecoHerbVal.textContent = String(c.herbivores);
+          this.el.ecoPredVal.textContent = String(c.predators);
+          this.el.ecoFoodVal.textContent = String(c.food);
+          this.el.ecoBirthsVal.textContent = String(c.births);
+          this.el.ecoDeathsVal.textContent = String(c.deaths);
+          this.el.ecoMaxgenVal.textContent = String(c.maxGen);
+
+          this.ecoView = drawEcosystemScene(this.el.ecoCanvas, this.ecoWorld, {
+            dark: this.theme === 'dark',
+            herbLabel: this.i18n.lang === 'en' ? 'H' : 'H',
+            predLabel: this.i18n.lang === 'en' ? 'P' : 'D',
+            grab: this.ecoGrab,
+          });
+          drawLotkaVolterraChart(this.el.ecoChartCanvas, this.ecoWorld.popHistory, {
+            dark: this.theme === 'dark',
+            labels: {
+              herb: this.i18n.t('ecoHerb'),
+              pred: this.i18n.t('ecoPred'),
+              food: this.i18n.t('ecoFood'),
+            },
+          });
+        } else if (this.mode === 'lab3d' && this.lab3dBody) {
+          this.lab3dBody.step(1 / 60);
+          this.lab3dTimer += 1 / 60;
+          if (this.lab3dTimer >= 22.0) {
+            this.start3DRun();
+          }
+          this.el.m3dDist.textContent = `${this.lab3dBody.distance.toFixed(1)} m`;
+          this.el.m3dPitch.textContent = `${this.lab3dBody.pitchDeg >= 0 ? '+' : ''}${this.lab3dBody.pitchDeg.toFixed(0)}°`;
+          this.el.m3dRoll.textContent = `${this.lab3dBody.rollDeg >= 0 ? '+' : ''}${this.lab3dBody.rollDeg.toFixed(0)}°`;
+          this.el.m3dStab.textContent = `${this.lab3dBody.uprightness}%`;
+          this.lab3dViewer?.render(this.lab3dBody);
         }
       }
       requestAnimationFrame(tick);

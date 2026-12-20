@@ -1,10 +1,11 @@
 /**
- * Web Worker en segundo plano para Criaturas Evolutivas v3.
- * Ejecuta lotes de evolución (Turbo +10/+50 gen, entrenamiento de criatura esculpida
- * y coevolución competitiva Karl Sims en la Arena) sin bloquear el hilo principal.
+ * Web Worker en segundo plano para Criaturas Evolutivas v4.
+ * Ejecuta lotes de evolución 2D (Turbo +10/+50 gen y Pool Multi-Worker), entrenamiento de criatura esculpida,
+ * coevolución competitiva Karl Sims en la Arena y evolución 3D real (`evolve3DBatch`) sin bloquear la UI.
  */
 
 import { EvolutionEngine, ArenaCoEvolution, cloneGenome, roundGenome } from './evolution.js';
+import { EvolutionEngine3D, roundGenome3D } from './physics3d.js';
 
 let activeJobId = 0;
 
@@ -35,6 +36,7 @@ self.onmessage = (ev) => {
       initialHistory = [],
       initialSnapshots = [],
       initialNiches = {},
+      initialAtlas = {},
       initialPhylogeny = null,
     } = msg;
 
@@ -50,6 +52,7 @@ self.onmessage = (ev) => {
       initialHistory,
       initialSnapshots,
       initialNiches,
+      initialAtlas,
       initialPhylogeny,
     });
 
@@ -72,6 +75,7 @@ self.onmessage = (ev) => {
           history: eng.history,
           snapshots: eng.snapshots,
           niches: eng.niches,
+          atlasGrid: eng.atlasGrid,
           phylogeny: eng.phylogeny,
           lastBirth: eng.lastBirth,
         });
@@ -96,6 +100,7 @@ self.onmessage = (ev) => {
           gait: eng.bestEver.gait,
         },
         niches: eng.niches,
+        atlasGrid: eng.atlasGrid,
         phylogeny: eng.phylogeny,
         lastBirth: eng.lastBirth,
       });
@@ -104,6 +109,68 @@ self.onmessage = (ev) => {
     };
 
     stepChunk(0);
+    return;
+  }
+
+  if (msg.type === 'evolve3DBatch') {
+    const jobId = ++activeJobId;
+    const {
+      requestId,
+      generations = 10,
+      durationSec = 6.2,
+      populationSize = 16,
+      templateId = 'cuadrupedo3d',
+      seed = 2026,
+      baseGenome = null,
+      initialGeneration = 0,
+      mutateBody = true,
+    } = msg;
+
+    const eng3d = new EvolutionEngine3D({
+      populationSize,
+      templateId,
+      seed,
+      baseGenome,
+      initialGeneration,
+      mutateBody,
+    });
+
+    const step3D = (done) => {
+      if (jobId !== activeJobId) return;
+      if (done >= generations) {
+        self.postMessage({
+          type: 'done3D',
+          requestId,
+          generation: eng3d.generation,
+          bestEver: {
+            genome: roundGenome3D(eng3d.bestEver.genome),
+            fitness: Number(eng3d.bestEver.fitness.toFixed(2)),
+            distance: Number(eng3d.bestEver.distance.toFixed(2)),
+            uprightness: eng3d.bestEver.uprightness,
+          },
+        });
+        return;
+      }
+      const entry = eng3d.evolveOneGeneration(durationSec);
+      const nextDone = done + 1;
+      self.postMessage({
+        type: 'progress3D',
+        requestId,
+        done: nextDone,
+        total: generations,
+        generation: eng3d.generation,
+        entry,
+        bestEver: {
+          genome: roundGenome3D(eng3d.bestEver.genome),
+          fitness: Number(eng3d.bestEver.fitness.toFixed(2)),
+          distance: Number(eng3d.bestEver.distance.toFixed(2)),
+          uprightness: eng3d.bestEver.uprightness,
+        },
+      });
+      setTimeout(() => step3D(nextDone), 0);
+    };
+
+    step3D(0);
     return;
   }
 

@@ -68,12 +68,36 @@ export function waterLevelAt(terrainId, x) {
   return -Infinity;
 }
 
+/** Material de la superficie en `x` ('normal' | 'ice' | 'trampoline' | 'mud'). */
+export function surfaceMaterialAt(terrainId, x) {
+  if (terrainId !== 'biomas') return 'normal';
+  if (x < 4.0) return 'normal';
+  const local = ((x - 4.0) % 18.0 + 18.0) % 18.0;
+  if (local < 6.0) return 'ice';
+  if (local < 11.0) return 'trampoline';
+  return 'mud';
+}
+
 /** Altura del suelo/lecho en metros para la coordenada horizontal x. */
 export function terrainHeightAt(terrainId, x, taskId = 'velocidad') {
   if (taskId === 'salto_largo' && terrainId === 'llano') {
     if (x >= 4.0 && x <= 7.2) {
       const t = (x - 4.0) / 3.2;
       return 0.65 * Math.sin(t * Math.PI * 0.5);
+    }
+    return 0;
+  }
+
+  if (terrainId === 'biomas') {
+    if (x < 4.0) return 0;
+    const local = ((x - 4.0) % 18.0 + 18.0) % 18.0;
+    if (local >= 6.0 && local < 11.0) {
+      // Plataforma elástica ligeramente elevada
+      return 0.12 * Math.sin(((local - 6.0) / 5.0) * Math.PI);
+    }
+    if (local >= 11.0) {
+      // Depresión suave de barro viscoso
+      return -0.1 * Math.sin(((local - 11.0) / 7.0) * Math.PI);
     }
     return 0;
   }
@@ -117,6 +141,38 @@ export function terrainHeightAt(terrainId, x, taskId = 'velocidad') {
     return 0;
   }
   return 0;
+}
+
+/** Envolvente convexa (índices en sentido antihorario) para presión hidrostática interna. */
+function computeConvexHullIndices(nodes) {
+  if (nodes.length < 3) return [];
+  const pts = nodes.map((n, idx) => ({ x: n.x, y: n.y, idx })).sort((a, b) => (a.x !== b.x ? a.x - b.x : a.y - b.y));
+  const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+  const lower = [];
+  for (const p of pts) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
+    lower.push(p);
+  }
+  const upper = [];
+  for (let i = pts.length - 1; i >= 0; i--) {
+    const p = pts[i];
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
+    upper.push(p);
+  }
+  lower.pop();
+  upper.pop();
+  return [...lower, ...upper].map((p) => p.idx);
+}
+
+function polygonSignedArea(nodes, hullIndices) {
+  let area = 0;
+  const n = hullIndices.length;
+  for (let i = 0; i < n; i++) {
+    const a = nodes[hullIndices[i]];
+    const b = nodes[hullIndices[(i + 1) % n]];
+    area += a.x * b.y - b.x * a.y;
+  }
+  return area * 0.5;
 }
 
 /** Normal unitaria (nx, ny) de la superficie en x. */
@@ -241,6 +297,14 @@ export class CreatureBody {
     this.prevHidden = new Float64Array(H);
     this.lastHidden = new Float64Array(H);
     this.lastOutputs = new Float64Array(Math.max(1, this.muscleIndices.length));
+
+    // Plasticidad Hebbiana en vida (pesos sinápticos adaptativos deltaW2)
+    this.deltaW2 = new Float64Array(Math.max(1, this.muscleIndices.length) * H);
+    this.plasticityNorm = 0;
+
+    // Envolvente hidrostática (presión interna de cuerpo blando)
+    this._hullIndices = computeConvexHullIndices(this.nodes);
+    this.restArea = Math.abs(polygonSignedArea(this.nodes, this._hullIndices));
   }
 
   centerOfMass() {
@@ -332,8 +396,8 @@ export class CreatureBody {
     return 'galope';
   }
 
-  /** Evalúa la red neuronal con 14 sensores + memoria recurrente Elman + fatiga metabólica. */
-  _evalBrain(dt = 1 / 60, customGroundFn = null) {
+  /** Evalúa la red neuronal con 14 sensores + memoria recurrente Elman + plasticidad Hebbiana en vida. */
+  _evalBrain(dt = 1 / 60, customGroundFn = null, plasticityEnabled = true) {
     if (this.passive) {
       for (let o = 0; o < this.muscleIndices.length; o++) {
         const lk = this.links[this.muscleIndices[o]];
@@ -387,7 +451,6 @@ export class CreatureBody {
     const h2 = y2 - hHere;
     const h3 = y3 - hHere;
 
-    // Guardar haces láser desde el nodo delantero ("ojo") hasta los puntos leídos del suelo
     const eyeX = frontN.x;
     const eyeY = Math.max(frontN.y, com.y + 0.15);
     this.sensorRays = [
@@ -424,8 +487,16 @@ export class CreatureBody {
     this.prevHidden.set(this.lastHidden);
 
     const O = this.muscleIndices.length;
+    const hebb = brain.hebb || { eta: 0.28, a: 0.6, b: 0.1, c: -0.08 };
+    const fwdSpeed = com.vx * d;
+    // Modulación homeostática: acelera reaprendizaje al sufrir lesión muscular o baja velocidad
+    const hebbMod =
+      this.disabledMuscles.size > 0 ? 2.4 : fwdSpeed < 0.45 ? 1.5 : fwdSpeed > 2.6 ? 0.35 : 0.85;
+    let dwAbsSum = 0;
+
     for (let o = 0; o < O; o++) {
       const lk = this.links[this.muscleIndices[o]];
+      const off = o * H;
       if (this.disabledMuscles.has(o)) {
         this.lastOutputs[o] = 0;
         lk.activation = 0;
@@ -436,15 +507,29 @@ export class CreatureBody {
       }
       lk.ablated = false;
       let s = brain.b2[o] ?? 0;
-      const off = o * H;
-      for (let h = 0; h < H; h++) s += (brain.w2[off + h] ?? 0) * this.lastHidden[h];
+      for (let h = 0; h < H; h++) {
+        const wEff = (brain.w2[off + h] ?? 0) + (plasticityEnabled ? this.deltaW2[off + h] : 0);
+        s += wEff * this.lastHidden[h];
+      }
       if (brain.phaseShift?.[o]) {
         s += 0.35 * Math.sin(phase + brain.phaseShift[o]);
       }
       const act = Math.tanh(s);
       this.lastOutputs[o] = act;
 
-      // Fatiga metabólica: espasmo sostenido >80% fatiga el músculo; oscilación rítmica se recupera
+      // Regla Hebbiana local: refuerza sinapsis coordinadas durante la propia vida de la criatura
+      if (plasticityEnabled && hebb.eta > 0.005) {
+        const lr = hebb.eta * hebbMod * dt;
+        for (let h = 0; h < H; h++) {
+          const pre = this.lastHidden[h];
+          const cur = this.deltaW2[off + h];
+          const next = cur + lr * (hebb.a * pre * act + hebb.b * pre + hebb.c * act - 0.14 * cur);
+          const clamped = Math.max(-1.35, Math.min(1.35, next));
+          this.deltaW2[off + h] = clamped;
+          dwAbsSum += Math.abs(clamped);
+        }
+      }
+
       const absAct = Math.abs(act);
       if (absAct > 0.8) {
         lk.fatigue = Math.min(1, lk.fatigue + (absAct - 0.72) * 0.28 * dt);
@@ -456,21 +541,24 @@ export class CreatureBody {
       lk.targetLen = lk.restLen * (1 + effAmp * act);
       this.energyUsed += absAct * 0.0022 * effAmp * 3.0;
     }
+    this.plasticityNorm = O * H > 0 ? dwAbsSum / (O * H) : 0;
   }
 
   /**
    * Avanza la física `dt` segundos.
-   * `env`: { gravityScale = 1, windX = 0, grab = null, crates = null, customGroundFn = null }
+   * `env`: { gravityScale = 1, windX = 0, grab = null, crates = null, customGroundFn = null, plasticity = true, hydrostatic = true }
    */
   step(dt = 1 / 60, env = null) {
     this.time += dt;
     const gravityScale = env?.gravityScale ?? 1.0;
     const windX = env?.windX ?? 0.0;
-    const grab = env?.grab ?? null; // { nodeIdx, wx, wy }
+    const grab = env?.grab ?? null;
     const crates = env?.crates ?? null;
     const customGroundFn = env?.customGroundFn ?? null;
+    const plasticityEnabled = env?.plasticity ?? true;
+    const hydrostaticEnabled = env?.hydrostatic ?? true;
 
-    this._evalBrain(dt, customGroundFn);
+    this._evalBrain(dt, customGroundFn, plasticityEnabled);
 
     const subDt = dt / SUBSTEPS;
     const nodes = this.nodes;
@@ -585,7 +673,30 @@ export class CreatureBody {
         }
       }
 
-      // Integración simpléctica + colisión contra suelo y caras verticales
+      // Presión hidrostática interna (esqueleto hidrostático blando: conserva volumen y evita aplastarse)
+      if (hydrostaticEnabled && this._hullIndices.length >= 3 && this.restArea > 0.12) {
+        const curArea = polygonSignedArea(nodes, this._hullIndices);
+        const relDeficit = Math.max(-0.4, Math.min(1.4, (this.restArea - curArea) / this.restArea));
+        const pressure = relDeficit * 28.0;
+        const m = this._hullIndices.length;
+        for (let k = 0; k < m; k++) {
+          const iA = this._hullIndices[k];
+          const iB = this._hullIndices[(k + 1) % m];
+          const a = nodes[iA];
+          const b = nodes[iB];
+          const ex = b.x - a.x;
+          const ey = b.y - a.y;
+          // Normal exterior para envolvente antihoraria: (ey, -ex)
+          const fpx = pressure * ey * 0.5;
+          const fpy = -pressure * ex * 0.5;
+          fx[iA] += fpx;
+          fy[iA] += fpy;
+          fx[iB] += fpx;
+          fy[iB] += fpy;
+        }
+      }
+
+      // Integración simpléctica + colisión contra suelo, materiales (hielo/barro/trampolín) y caras verticales
       for (let i = 0; i < nodes.length; i++) {
         const pt = nodes[i];
         const prevX = pt.x;
@@ -638,12 +749,19 @@ export class CreatureBody {
           const tx = ny;
           const ty = -nx;
 
+          const mat = customGroundFn ? 'normal' : surfaceMaterialAt(this.terrainId, pt.x);
           const vn = pt.vx * nx + pt.vy * ny;
           let vt = pt.vx * tx + pt.vy * ty;
-          const newVn = vn < 0 ? -vn * 0.07 : vn;
+          let newVn = vn < 0 ? -vn * (mat === 'trampoline' ? 0.86 : mat === 'mud' ? 0.01 : 0.07) : vn;
+          if (mat === 'trampoline' && vn < -1.1) {
+            newVn = Math.max(newVn, 5.4);
+          }
 
-          const grip = Math.max(0.18, Math.min(0.98, pt.friction)) * (pt.inWater ? 0.55 : 1.0);
-          vt *= 1 - grip * 0.44;
+          let grip = Math.max(0.18, Math.min(0.98, pt.friction)) * (pt.inWater ? 0.55 : 1.0);
+          if (mat === 'ice') grip *= 0.08;
+          else if (mat === 'mud') grip = Math.min(0.99, grip * 1.35);
+
+          vt *= 1 - grip * (mat === 'mud' ? 0.68 : 0.44);
 
           pt.vx = newVn * nx + vt * tx;
           pt.vy = newVn * ny + vt * ty;

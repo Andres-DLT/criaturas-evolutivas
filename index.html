@@ -38,6 +38,7 @@
             <option value="obstaculos" data-i18n="tObstaculos">Obstáculos (Vallas)</option>
             <option value="estanque" data-i18n="tEstanque">Estanque (Natación)</option>
             <option value="triatlon" data-i18n="tTriatlon">Triatlón Anfibio</option>
+            <option value="biomas" data-i18n="tBiomas">Biomas (Hielo · Barro · Trampolín)</option>
           </select>
         </label>
         <label class="field-compact lab-only">
@@ -87,19 +88,22 @@
       <button type="button" class="mode-btn" role="tab" id="btn-mode-editor" data-mode="editor" aria-selected="false" data-i18n="modeEditor">2. Esculpir Criatura</button>
       <button type="button" class="mode-btn" role="tab" id="btn-mode-race" data-mode="race" aria-selected="false" data-i18n="modeRace">3. Duelo en Pista</button>
       <button type="button" class="mode-btn" role="tab" id="btn-mode-arena" data-mode="arena" aria-selected="false" data-i18n="modeArena">4. Arena Karl Sims</button>
+      <button type="button" class="mode-btn" role="tab" id="btn-mode-ecosystem" data-mode="ecosystem" aria-selected="false" data-i18n="modeEcosystem">5. Ecosistema Vivo</button>
+      <button type="button" class="mode-btn" role="tab" id="btn-mode-lab3d" data-mode="lab3d" aria-selected="false" data-i18n="modeLab3d">6. Laboratorio 3D</button>
       <button type="button" id="btn-toggle-lessons" class="btn btn-ghost btn-xs mode-right" data-i18n="btnHideLessons">Ocultar guía</button>
     </nav>
 
-    <!-- RECORRIDO EDUCATIVO VISUAL (5 EXPERIMENTOS INTERACTIVOS) -->
+    <!-- RECORRIDO EDUCATIVO VISUAL (6 EXPERIMENTOS INTERACTIVOS) -->
     <section id="lesson-strip" class="lesson-card" aria-label="Recorrido interactivo">
       <div class="lesson-top">
-        <span class="lesson-kicker" data-i18n="lessonsHeader">Aprende viendo y tocando (5 experimentos rápidos)</span>
+        <span class="lesson-kicker" data-i18n="lessonsHeader">Aprende viendo y tocando (6 experimentos rápidos)</span>
         <div class="lesson-tabs" role="tablist">
           <button type="button" class="lesson-tab is-active" data-lesson="0" data-i18n="l1Tab">1. Músculos y agarre</button>
-          <button type="button" class="lesson-tab" data-lesson="1" data-i18n="l2Tab">2. Cerebro y láseres</button>
+          <button type="button" class="lesson-tab" data-lesson="1" data-i18n="l2Tab">2. Cerebro y plasticidad</button>
           <button type="button" class="lesson-tab" data-lesson="2" data-i18n="l3Tab">3. Selección natural</button>
           <button type="button" class="lesson-tab" data-lesson="3" data-i18n="l4Tab">4. Tierra vs. Agua</button>
           <button type="button" class="lesson-tab" data-lesson="4" data-i18n="l5Tab">5. Coevolución Arena</button>
+          <button type="button" class="lesson-tab" data-lesson="5" data-i18n="l6Tab">6. Ecosistema y 3D</button>
         </div>
       </div>
       <div class="lesson-body">
@@ -121,7 +125,7 @@
           <button type="button" id="btn-pause" class="btn btn-primary" data-i18n="btnPause">Pausar</button>
           <button type="button" id="btn-compare-gen1" class="btn btn-secondary" data-i18n="btnCompareGen1">Gen 1 vs. Campeona</button>
           <button type="button" id="btn-turbo-10" class="btn btn-accent" data-i18n="btnTurbo10">+10 gen</button>
-          <button type="button" id="btn-turbo-50" class="btn btn-accent-soft lab-only" data-i18n="btnTurbo50">+50 gen (Worker)</button>
+          <button type="button" id="btn-turbo-50" class="btn btn-accent-soft lab-only" data-i18n="btnTurbo50">+50 gen (Multi-Worker)</button>
           <button type="button" id="btn-load-champ" class="btn btn-ghost" data-i18n="btnLoadChamp">Cargar Campeona</button>
           <button type="button" id="btn-reset-pop" class="btn btn-ghost lab-only" data-i18n="btnResetPop">Reiniciar</button>
         </div>
@@ -149,6 +153,14 @@
       <div id="env-bar" class="toolbar-row env-bar lab-only">
         <span class="env-hint" data-i18n="godHandHint">Mano de Dios: arrastra la criatura en vivo con el cursor</span>
         <div class="toolbar-right">
+          <label class="inline-check">
+            <input type="checkbox" id="chk-plasticity" checked>
+            <span data-i18n="chkPlasticity">Plasticidad Hebbiana</span>
+          </label>
+          <label class="inline-check">
+            <input type="checkbox" id="chk-hydrostatic" checked>
+            <span data-i18n="chkHydrostatic">Cuerpo hidrostático</span>
+          </label>
           <label class="inline-select">
             <span data-i18n="gravLabel">Gravedad</span>
             <select id="gravity-select">
@@ -227,6 +239,20 @@
           <article class="panel-card lab-only">
             <div class="card-head compact">
               <div>
+                <h2 data-i18n="atlasTitle">Atlas 5×5 MAP-Elites (Complejidad × Eficiencia)</h2>
+                <p id="atlas-readout" class="muted-note" data-i18n="atlasHint">Cada casilla guarda la campeona de una combinación de tamaño corporal y eficiencia. Haz clic para cargarla.</p>
+              </div>
+              <button type="button" class="btn-help" data-help="help-atlas" aria-expanded="false" data-i18n="btnExplain">?</button>
+            </div>
+            <div id="help-atlas" class="edu-drawer" hidden data-i18n="helpAtlas"></div>
+            <div class="mini-frame">
+              <canvas id="atlas-canvas" width="780" height="220" aria-label="Mapa de calor 5x5 MAP-Elites"></canvas>
+            </div>
+          </article>
+
+          <article class="panel-card lab-only">
+            <div class="card-head compact">
+              <div>
                 <h2 data-i18n="phyloTitle">Árbol filogenético de linajes (especiación morfológica)</h2>
                 <p id="phylogeny-readout" class="muted-note" data-i18n="phyloHint">Haz clic en cualquier ancestro o rama evolucionada para verlo caminar o nadar.</p>
               </div>
@@ -242,7 +268,7 @@
         <aside class="side-stack">
           <article class="panel-card">
             <div class="card-head compact">
-              <h2 data-i18n="brainTitle">Cerebro recurrente (en vivo)</h2>
+              <h2 data-i18n="brainTitle">Cerebro recurrente + Hebb (en vivo)</h2>
               <div class="btn-group">
                 <button type="button" id="btn-restore-muscles" class="btn btn-ghost btn-xs" hidden data-i18n="btnRestoreMuscles">Restaurar músculos</button>
                 <button type="button" class="btn-help" data-help="help-brain" aria-expanded="false" data-i18n="btnExplain">?</button>
@@ -256,8 +282,9 @@
               <span><i class="swatch sw-contract"></i><span data-i18n="brainLegendContract">Rojo: contrae</span></span>
               <span><i class="swatch sw-extend"></i><span data-i18n="brainLegendExtend">Verde: estira</span></span>
               <span><i class="swatch sw-mem"></i><span data-i18n="brainLegendMem">Arco: memoria</span></span>
+              <span><i class="swatch sw-hebb"></i><span data-i18n="brainLegendHebb">Ámbar: plasticidad</span></span>
             </div>
-            <p id="brain-readout" class="muted-note mono" data-i18n="brainHint">Pasa el cursor por cualquier neurona; haz clic en M1..Mk para paralizar/activar ese músculo.</p>
+            <p id="brain-readout" class="muted-note mono" data-i18n="brainHint">Pasa el cursor por cualquier neurona; haz clic en M1..Mk para paralizar y ver la adaptación Hebbiana.</p>
           </article>
 
           <article id="card-gait" class="panel-card lab-only">
@@ -455,12 +482,118 @@
       </article>
     </section>
 
+    <!-- MODO 5: ECOSISTEMA VIVO (VIDA ARTIFICIAL ABIERTA + LOTKA-VOLTERRA) -->
+    <section class="mode-panel" id="panel-ecosystem" role="tabpanel">
+      <article class="panel-card">
+        <div class="card-head">
+          <div>
+            <h2 data-i18n="ecoTitle">Ecosistema Vivo: Vida Artificial sin fitness fijo</h2>
+            <p class="muted-note" data-i18n="ecoHint">Sin función objetivo: moverse gasta energía, comer o cazar recarga y dispara nacimientos mutados. Haz clic para sembrar comida o arrastra criaturas.</p>
+          </div>
+          <div class="btn-group">
+            <button type="button" id="btn-eco-food" class="btn btn-secondary" data-i18n="btnEcoFood">+ Sembrar comida</button>
+            <button type="button" id="btn-eco-herb" class="btn btn-secondary" data-i18n="btnEcoHerb">+ Herbívoro</button>
+            <button type="button" id="btn-eco-pred" class="btn btn-accent" data-i18n="btnEcoPred">+ Depredador</button>
+            <label class="inline-select">
+              <span data-i18n="ecoSpeedLabel">Ritmo</span>
+              <select id="eco-speed-select">
+                <option value="1">1×</option>
+                <option value="3">3×</option>
+              </select>
+            </label>
+            <button type="button" id="btn-eco-reset" class="btn btn-ghost" data-i18n="btnEcoReset">Reiniciar ecosistema</button>
+            <button type="button" class="btn-help" data-help="help-eco" aria-expanded="false" data-i18n="btnExplain">?</button>
+          </div>
+        </div>
+
+        <div id="help-eco" class="edu-drawer" hidden data-i18n="helpEco"></div>
+
+        <div class="eco-strip">
+          <div class="eco-stat"><span data-i18n="ecoHerb">Herbívoros</span><strong id="eco-herb-val" class="mono eco-herb">0</strong></div>
+          <div class="eco-stat"><span data-i18n="ecoPred">Depredadores</span><strong id="eco-pred-val" class="mono eco-pred">0</strong></div>
+          <div class="eco-stat"><span data-i18n="ecoFood">Brotes</span><strong id="eco-food-val" class="mono eco-food">0</strong></div>
+          <div class="eco-stat"><span data-i18n="ecoBirths">Nacimientos</span><strong id="eco-births-val" class="mono">0</strong></div>
+          <div class="eco-stat"><span data-i18n="ecoDeaths">Muertes</span><strong id="eco-deaths-val" class="mono">0</strong></div>
+          <div class="eco-stat"><span data-i18n="ecoMaxGen">Gen máx</span><strong id="eco-maxgen-val" class="mono">1</strong></div>
+        </div>
+
+        <div class="canvas-card">
+          <canvas id="eco-canvas" width="860" height="350" aria-label="Ecosistema vivo de vida artificial"></canvas>
+        </div>
+
+        <div style="margin-top: 11px;">
+          <h2 data-i18n="ecoChartTitle" style="margin-bottom: 6px;">Dinámica poblacional (Lotka-Volterra en vivo)</h2>
+          <div class="mini-frame">
+            <canvas id="eco-chart-canvas" width="780" height="135" aria-label="Gráfica poblacional Lotka-Volterra"></canvas>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- MODO 6: LABORATORIO 3D REAL (THREE.JS + EQUILIBRIO LATERAL ROLL) -->
+    <section class="mode-panel" id="panel-lab3d" role="tabpanel">
+      <article class="panel-card">
+        <div class="card-head">
+          <div>
+            <h2 data-i18n="lab3dTitle">Laboratorio 3D: Equilibrio lateral y neuroevolución en Three.js</h2>
+            <p class="muted-note" data-i18n="lab3dHint">Física 3D real (x, y, z) con 12 sensores propios incluyendo pitch y balanceo lateral (roll). Arrastra para orbitar y rueda para zoom.</p>
+          </div>
+          <div class="btn-group">
+            <button type="button" id="btn-push-3d" class="btn btn-secondary" data-i18n="btnPush3d">Empuje lateral Z</button>
+            <button type="button" id="btn-evolve-3d" class="btn btn-accent" data-i18n="btnEvolve3d">+10 gen 3D</button>
+            <button type="button" id="btn-extrude-2d" class="btn btn-accent-soft" data-i18n="btnExtrude2d">Extruir mi criatura 2D → 3D</button>
+            <button type="button" class="btn-help" data-help="help-lab3d" aria-expanded="false" data-i18n="btnExplain">?</button>
+          </div>
+        </div>
+
+        <div id="help-lab3d" class="edu-drawer" hidden data-i18n="helpLab3d"></div>
+
+        <div class="toolbar-row sub-bar">
+          <div class="btn-group">
+            <label class="inline-select">
+              <span data-i18n="lab3dTplLabel">Arquetipo 3D</span>
+              <select id="lab3d-tpl-select">
+                <option value="cuadrupedo3d" data-i18n="tpl3dQuad">Cuadrúpedo 3D</option>
+                <option value="tripode3d" data-i18n="tpl3dTripod">Trípode 3D</option>
+                <option value="hexapodo3d" data-i18n="tpl3dHex">Hexápodo 3D</option>
+                <option value="extruded2d" data-i18n="tpl3dExtruded" hidden>Mi criatura 2D extruida</option>
+              </select>
+            </label>
+          </div>
+          <div class="toolbar-right">
+            <button type="button" id="btn-reset-3d" class="btn btn-ghost btn-xs" data-i18n="btnReset3d">Reiniciar prueba 3D</button>
+            <button type="button" id="btn-cam-3d" class="btn btn-ghost btn-xs" data-i18n="btnCam3d">Centrar cámara</button>
+          </div>
+        </div>
+
+        <div id="lab3d-progress-wrap" class="progress-banner" hidden style="margin-bottom: 10px;">
+          <div class="progress-head">
+            <span id="lab3d-progress-text" class="mono">Evolucionando 3D…</span>
+            <button type="button" id="btn-cancel-3d" class="btn btn-ghost btn-xs" data-i18n="btnCancelWorker">Detener</button>
+          </div>
+          <div class="progress-track"><div id="lab3d-progress-fill" class="progress-fill"></div></div>
+        </div>
+
+        <div class="lab3d-metrics">
+          <div class="eco-stat"><span data-i18n="m3dDist">Avance X</span><strong id="m3d-dist" class="mono">0.0 m</strong></div>
+          <div class="eco-stat"><span data-i18n="m3dPitch">Cabeceo (Pitch)</span><strong id="m3d-pitch" class="mono">0°</strong></div>
+          <div class="eco-stat"><span data-i18n="m3dRoll">Balanceo (Roll)</span><strong id="m3d-roll" class="mono">0°</strong></div>
+          <div class="eco-stat"><span data-i18n="m3dStability">Estabilidad</span><strong id="m3d-stab" class="mono">100%</strong></div>
+        </div>
+
+        <div class="canvas-card">
+          <div id="canvas3d-wrap" class="canvas3d-wrap" aria-label="Laboratorio 3D interactivo en Three.js"></div>
+        </div>
+      </article>
+    </section>
+
     <footer class="site-footer">
-      <span data-i18n="footerNote">Criaturas Evolutivas v3.5 — Laboratorio educativo visual de neuroevolución y biomecánica en JS puro</span>
+      <span data-i18n="footerNote">Criaturas Evolutivas v4 — Laboratorio de neuroevolución, vida artificial y física 3D en JS puro</span>
       <a href="https://github.com/Andres-DLT/criaturas-evolutivas" target="_blank" rel="noopener noreferrer" data-i18n="footerRepo">Código fuente en GitHub</a>
     </footer>
   </div>
 
+  <script src="vendor/three.min.js"></script>
   <script type="module" src="src/app.js"></script>
 </body>
 </html>

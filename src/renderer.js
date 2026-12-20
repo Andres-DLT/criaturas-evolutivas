@@ -8,7 +8,8 @@
  *  - Arena Karl Sims: colisión cuerpo a cuerpo en Sumo, Rey de la Colina y Duelo de Balón
  */
 
-import { terrainHeightAt, waterLevelAt } from './physics.js';
+import { terrainHeightAt, waterLevelAt, surfaceMaterialAt } from './physics.js';
+import { ECO_MIN_X, ECO_MAX_X, ecosystemGroundAt } from './ecosystem.js';
 
 const SENSOR_SHORT = ['sω', 'cω', '2s', '2c', 'tl', 'vy', 'fR', 'fF', 'st', '+1', '+2', '+3', 'aq', 'ft'];
 
@@ -67,6 +68,8 @@ export function drawTrackScene(
     leaderTag = 'LÍDER',
     finishTag = 'META',
     showVectors = true,
+    showHydrostatic = true,
+    biomeLabels = { ice: 'HIELO', trampoline: 'TRAMPOLÍN', mud: 'BARRO' },
     highlightedMuscle = -1,
     env = null, // { gravityScale, windX, grab, crates, time }
   },
@@ -222,6 +225,52 @@ export function drawTrackScene(
   ctx.lineWidth = 2 * dpr;
   ctx.stroke();
 
+  // Bandas superficiales de materiales físicos en terreno Biomas (hielo, trampolín, barro)
+  if (terrainId === 'biomas') {
+    const matColors = {
+      ice: dark ? '#6ec4e8' : '#3a95c4',
+      trampoline: dark ? '#e8a23d' : '#c67a0e',
+      mud: dark ? '#6d4c34' : '#7b5538',
+    };
+    const matStep = 4 * dpr;
+    ctx.save();
+    ctx.lineCap = 'butt';
+    for (let sx = 0; sx < W; sx += matStep) {
+      const wx = cameraX + (sx - W * 0.36) / ppm;
+      const mat = surfaceMaterialAt('biomas', wx);
+      if (mat === 'normal') continue;
+      const y1 = toY(terrainHeightAt('biomas', wx, taskId));
+      const y2 = toY(terrainHeightAt('biomas', wx + matStep / ppm, taskId));
+      ctx.strokeStyle = matColors[mat];
+      ctx.lineWidth = (mat === 'trampoline' ? 6.5 : 5.2) * dpr;
+      ctx.beginPath();
+      ctx.moveTo(sx, y1 + 1.5 * dpr);
+      ctx.lineTo(sx + matStep + 1, y2 + 1.5 * dpr);
+      ctx.stroke();
+    }
+    // Etiquetas de zona cada ciclo de 18 m (hielo 4..10, trampolín 10..15, barro 15..22)
+    ctx.font = `700 ${8.5 * dpr}px "IBM Plex Mono", monospace`;
+    ctx.textAlign = 'center';
+    const startCycle = Math.max(0, Math.floor((minWorldX - 4) / 18));
+    const endCycle = Math.ceil((maxWorldX - 4) / 18);
+    for (let cyc = startCycle; cyc <= endCycle; cyc++) {
+      const base = 4 + cyc * 18;
+      const zones = [
+        { x: base + 3.0, col: matColors.ice, lbl: biomeLabels.ice || 'HIELO' },
+        { x: base + 8.5, col: matColors.trampoline, lbl: biomeLabels.trampoline || 'TRAMPOLÍN' },
+        { x: base + 14.5, col: matColors.mud, lbl: biomeLabels.mud || 'BARRO' },
+      ];
+      for (const z of zones) {
+        const zx = toX(z.x);
+        if (zx < -40 || zx > W + 40) continue;
+        const zy = toY(terrainHeightAt('biomas', z.x, taskId));
+        ctx.fillStyle = z.col;
+        ctx.fillText(z.lbl, zx, Math.min(H - 18 * dpr, zy + 28 * dpr));
+      }
+    }
+    ctx.restore();
+  }
+
   // Etiquetas métricas cada 5 m
   ctx.fillStyle = p.faint;
   for (let mx = firstMark; mx <= maxWorldX; mx += 5) {
@@ -339,6 +388,22 @@ export function drawTrackScene(
         ctx.fill();
         ctx.globalAlpha = alpha;
       }
+    }
+
+    if (isFocus && showHydrostatic && body._hullIndices?.length >= 3) {
+      ctx.save();
+      ctx.beginPath();
+      body._hullIndices.forEach((nIdx, k) => {
+        const pt = body.nodes[nIdx];
+        const sx = toX(pt.x);
+        const sy = toY(pt.y);
+        if (k === 0) ctx.moveTo(sx, sy);
+        else ctx.lineTo(sx, sy);
+      });
+      ctx.closePath();
+      ctx.fillStyle = dark ? 'rgba(73,179,169,0.11)' : 'rgba(23,105,98,0.08)';
+      ctx.fill();
+      ctx.restore();
     }
 
     let muscleSlot = 0;
@@ -644,6 +709,7 @@ export function drawBrainActivations(
     }
   }
 
+  const Hcount = body.lastHidden?.length || 10;
   for (let c = 0; c < 2; c++) {
     for (const a of coords[c]) {
       for (const b of coords[c + 1]) {
@@ -651,12 +717,20 @@ export function drawBrainActivations(
           (hover?.layer === 'input' && c === 0 && hover.index === a.idx) ||
           (hover?.layer === 'output' && c === 1 && hover.index === b.idx);
         const s = Math.abs(a.val * b.val);
-        ctx.lineWidth = (focused ? 1.5 : 0.72) * dpr;
-        const alpha = focused ? 0.35 + s * 0.6 : 0.05 + s * 0.32;
-        ctx.strokeStyle =
-          a.val * b.val >= 0
-            ? `rgba(27,77,137,${alpha.toFixed(2)})`
-            : `rgba(194,69,31,${alpha.toFixed(2)})`;
+        const dw = c === 1 && body.deltaW2 ? Math.abs(body.deltaW2[b.idx * Hcount + a.idx] || 0) : 0;
+        const isPlastic = dw > 0.05;
+        ctx.lineWidth = (focused ? 1.55 : isPlastic ? 0.9 + Math.min(1.4, dw * 1.4) : 0.72) * dpr;
+        const alpha = focused ? 0.38 + s * 0.6 : isPlastic ? Math.min(0.88, 0.25 + dw * 0.95) : 0.05 + s * 0.32;
+        if (isPlastic) {
+          ctx.strokeStyle = dark
+            ? `rgba(216,155,60,${alpha.toFixed(2)})`
+            : `rgba(182,115,14,${alpha.toFixed(2)})`;
+        } else {
+          ctx.strokeStyle =
+            a.val * b.val >= 0
+              ? `rgba(27,77,137,${alpha.toFixed(2)})`
+              : `rgba(194,69,31,${alpha.toFixed(2)})`;
+        }
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
         ctx.lineTo(b.x, b.y);
@@ -1445,3 +1519,445 @@ export function drawArenaScene(
     },
   };
 }
+
+/**
+ * Mapa de calor 5×5 MAP-Elites (Complejidad morfológica × Eficiencia energética).
+ * Dibuja la silueta y récord de cada especie descubierta y devuelve cajas clicables.
+ */
+export function drawMapElitesAtlas(
+  canvas,
+  atlasGrid = {},
+  {
+    dark = false,
+    activeKey = null,
+    xTitle = 'COMPLEJIDAD (MASAS)',
+    yTitle = 'EFICIENCIA (m/J)',
+  } = {},
+) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const W = Math.round(780 * dpr);
+  const H = Math.round(220 * dpr);
+  if (canvas.width !== W || canvas.height !== H) {
+    canvas.width = W;
+    canvas.height = H;
+  }
+  const p = pal(dark);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = dark ? '#23201c' : '#ffffff';
+  ctx.fillRect(0, 0, W, H);
+
+  const padL = 74 * dpr;
+  const padR = 16 * dpr;
+  const padT = 18 * dpr;
+  const padB = 34 * dpr;
+  const gw = W - padL - padR;
+  const gh = H - padT - padB;
+  const cols = 5;
+  const rows = 5;
+  const gap = 5 * dpr;
+  const cellW = (gw - gap * (cols - 1)) / cols;
+  const cellH = (gh - gap * (rows - 1)) / rows;
+
+  const entries = Object.values(atlasGrid || {}).filter((c) => c?.genome);
+  const maxFit = Math.max(4, ...entries.map((c) => c.fitness || 0));
+
+  const colLabels = ['3m', '4m', '5m', '6m', '7+m'];
+  const rowLabels = ['0–2', '2–4', '4–6', '6–9', '9+'];
+
+  const hitCells = [];
+
+  for (let row = 0; row < rows; row++) {
+    // row 4 arriba (mayor eficiencia), row 0 abajo
+    const y = padT + (rows - 1 - row) * (cellH + gap);
+    ctx.font = `600 ${8 * dpr}px "IBM Plex Mono", monospace`;
+    ctx.fillStyle = p.faint;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(rowLabels[row], padL - 8 * dpr, y + cellH * 0.5);
+
+    for (let col = 0; col < cols; col++) {
+      const x = padL + col * (cellW + gap);
+      const key = `${col},${row}`;
+      const cell = atlasGrid?.[key];
+      const isAct = activeKey === key;
+
+      if (cell?.genome) {
+        const norm = Math.max(0.08, Math.min(1, (cell.fitness || 0) / maxFit));
+        const fill = dark
+          ? `rgba(${Math.round(40 + norm * 165)}, ${Math.round(92 + (1 - norm) * 65)}, ${Math.round(96 - norm * 42)}, 0.42)`
+          : `rgba(${Math.round(30 + norm * 168)}, ${Math.round(128 - norm * 42)}, ${Math.round(118 - norm * 70)}, ${(0.16 + norm * 0.28).toFixed(2)})`;
+        ctx.fillStyle = fill;
+      } else {
+        ctx.fillStyle = dark ? '#1a1815' : '#f4f0e8';
+      }
+
+      ctx.strokeStyle = isAct ? p.cobalt : cell?.genome ? p.groundStroke : p.grid;
+      ctx.lineWidth = (isAct ? 2.4 : 1.1) * dpr;
+      ctx.beginPath();
+      ctx.roundRect(x, y, cellW, cellH, 5 * dpr);
+      ctx.fill();
+      ctx.stroke();
+
+      if (cell?.genome) {
+        // Mini silueta en la mitad izquierda + fitness en la mitad derecha
+        const ns = cell.genome.nodes;
+        const minX = Math.min(...ns.map((n) => n.x));
+        const maxX = Math.max(...ns.map((n) => n.x));
+        const minY = Math.min(...ns.map((n) => n.y));
+        const maxY = Math.max(...ns.map((n) => n.y));
+        const span = Math.max(0.9, maxX - minX, maxY - minY);
+        const scale = (cellH * 0.62) / span;
+        const cx0 = (minX + maxX) * 0.5;
+        const cy0 = (minY + maxY) * 0.5;
+        const sx0 = x + cellW * 0.3;
+        const sy0 = y + cellH * 0.52;
+
+        ctx.lineWidth = 1.25 * dpr;
+        for (const lk of cell.genome.links) {
+          const a = ns[lk.a];
+          const b = ns[lk.b];
+          if (!a || !b) continue;
+          ctx.strokeStyle = lk.isMuscle ? p.contract : p.bone;
+          ctx.beginPath();
+          ctx.moveTo(sx0 + (a.x - cx0) * scale, sy0 - (a.y - cy0) * scale);
+          ctx.lineTo(sx0 + (b.x - cx0) * scale, sy0 - (b.y - cy0) * scale);
+          ctx.stroke();
+        }
+
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.font = `700 ${9 * dpr}px "IBM Plex Mono", monospace`;
+        ctx.fillStyle = p.ink;
+        ctx.fillText(`${cell.fitness.toFixed(1)}m`, x + cellW - 7 * dpr, y + cellH * 0.38);
+
+        ctx.font = `500 ${7.3 * dpr}px "IBM Plex Mono", monospace`;
+        ctx.fillStyle = p.faint;
+        ctx.fillText(`G${cell.gen}·${cell.muscles}M`, x + cellW - 7 * dpr, y + cellH * 0.72);
+
+        hitCells.push({ key, x, y, w: cellW, h: cellH, W, H, cell });
+      }
+    }
+  }
+
+  // Etiquetas eje X (Complejidad)
+  ctx.font = `600 ${8.2 * dpr}px "IBM Plex Mono", monospace`;
+  ctx.fillStyle = p.faint;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  for (let col = 0; col < cols; col++) {
+    const cx = padL + col * (cellW + gap) + cellW * 0.5;
+    ctx.fillText(colLabels[col], cx, padT + gh + 5 * dpr);
+  }
+  ctx.font = `700 ${7.6 * dpr}px "IBM Plex Mono", monospace`;
+  ctx.fillStyle = p.ink;
+  ctx.fillText(xTitle, padL + gw * 0.5, H - 12 * dpr);
+
+  // Etiqueta vertical eje Y (Eficiencia)
+  ctx.save();
+  ctx.translate(15 * dpr, padT + gh * 0.5);
+  ctx.rotate(-Math.PI / 2);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = p.ink;
+  ctx.fillText(yTitle, 0, 0);
+  ctx.restore();
+
+  return hitCells;
+}
+
+/**
+ * Renderizador del Ecosistema Vivo (Modo 5): pradera continua [-13.5m, +13.5m],
+ * brotes energéticos, herbívoros, depredadores, barras de energía y eventos de nacimiento/caza.
+ */
+export function drawEcosystemScene(
+  canvas,
+  ecoWorld,
+  { dark = false, herbLabel = 'H', predLabel = 'D', grab = null } = {},
+) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const W = Math.round(860 * dpr);
+  const H = Math.round(350 * dpr);
+  if (canvas.width !== W || canvas.height !== H) {
+    canvas.width = W;
+    canvas.height = H;
+  }
+  const p = pal(dark);
+  const ctx = canvas.getContext('2d');
+  ctx.save();
+
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, p.skyTop);
+  grad.addColorStop(1, p.skyBot);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+  if (!ecoWorld) {
+    ctx.restore();
+    return null;
+  }
+
+  const worldSpan = ECO_MAX_X - ECO_MIN_X;
+  const ppm = (W * 0.94) / worldSpan;
+  const groundScreenY = H * 0.78;
+  const toX = (wx) => W * 0.5 + wx * ppm;
+  const toY = (wy) => groundScreenY - wy * ppm;
+
+  // Guías discretas del valle
+  ctx.strokeStyle = p.grid;
+  ctx.lineWidth = 1 * dpr;
+  for (let mx = -12; mx <= 12; mx += 4) {
+    const sx = toX(mx);
+    ctx.beginPath();
+    ctx.moveTo(sx, 16 * dpr);
+    ctx.lineTo(sx, H);
+    ctx.stroke();
+  }
+
+  // Relieve de la pradera
+  ctx.beginPath();
+  ctx.moveTo(0, H);
+  for (let sx = 0; sx <= W + 4 * dpr; sx += 4 * dpr) {
+    const wx = (sx - W * 0.5) / ppm;
+    ctx.lineTo(sx, toY(ecosystemGroundAt(wx)));
+  }
+  ctx.lineTo(W, H);
+  ctx.closePath();
+  ctx.fillStyle = dark ? '#252820' : '#dad7c5';
+  ctx.fill();
+  ctx.strokeStyle = dark ? '#4b5a44' : '#738263';
+  ctx.lineWidth = 2.4 * dpr;
+  ctx.stroke();
+
+  // Brotes de comida (energía vegetal)
+  for (const f of ecoWorld.food) {
+    const fx = toX(f.x);
+    const fy = toY(f.y);
+    const r = Math.max(4.5 * dpr, f.radius * ppm);
+    ctx.save();
+    ctx.strokeStyle = p.extend;
+    ctx.lineWidth = 1.6 * dpr;
+    ctx.beginPath();
+    ctx.moveTo(fx, toY(ecosystemGroundAt(f.x)));
+    ctx.lineTo(fx, fy);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(fx, fy, r, 0, Math.PI * 2);
+    ctx.fillStyle = dark ? '#56c78d' : '#2a8f5e';
+    ctx.fill();
+    ctx.strokeStyle = p.skyTop;
+    ctx.lineWidth = 1.2 * dpr;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Organismos vivos (herbívoros en verde/turquesa, depredadores en terracota)
+  for (const org of ecoWorld.organisms) {
+    const body = org.body;
+    const isPred = org.diet === 'predator';
+    const mainCol = isPred ? p.contract : p.extend;
+    const com = body.centerOfMass();
+
+    if (org.birthPulse > 0.02) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(toX(com.x), toY(com.y), (18 + (1 - org.birthPulse) * 26) * dpr, 0, Math.PI * 2);
+      ctx.strokeStyle = p.ochre;
+      ctx.globalAlpha = org.birthPulse * 0.85;
+      ctx.lineWidth = 2.4 * dpr;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    for (const lk of body.links) {
+      const a = body.nodes[lk.a];
+      const b = body.nodes[lk.b];
+      ctx.beginPath();
+      ctx.moveTo(toX(a.x), toY(a.y));
+      ctx.lineTo(toX(b.x), toY(b.y));
+      ctx.lineCap = 'round';
+      if (lk.isMuscle) {
+        ctx.strokeStyle = mainCol;
+        ctx.lineWidth = (2.4 + Math.abs(lk.activation) * 2.2) * dpr;
+      } else {
+        ctx.strokeStyle = p.bone;
+        ctx.lineWidth = 1.8 * dpr;
+      }
+      ctx.stroke();
+    }
+
+    for (const pt of body.nodes) {
+      const r = Math.max(3.2 * dpr, pt.radius * ppm * 0.85);
+      ctx.beginPath();
+      ctx.arc(toX(pt.x), toY(pt.y), r, 0, Math.PI * 2);
+      ctx.fillStyle = pt.grounded ? p.ochre : mainCol;
+      ctx.fill();
+      ctx.strokeStyle = p.skyTop;
+      ctx.lineWidth = 1.1 * dpr;
+      ctx.stroke();
+    }
+
+    // Mini barra de energía + etiqueta de generación sobre cada organismo
+    const barW = 28 * dpr;
+    const barH = 4 * dpr;
+    const bx = toX(com.x) - barW * 0.5;
+    const by = Math.max(18 * dpr, toY(com.y + 1.55));
+    const ratio = Math.max(0, Math.min(1, org.energy / org.maxEnergy));
+    ctx.fillStyle = dark ? 'rgba(20,19,17,0.75)' : 'rgba(255,255,255,0.8)';
+    ctx.fillRect(bx, by, barW, barH);
+    ctx.fillStyle = ratio < 0.25 ? p.ochre : mainCol;
+    ctx.fillRect(bx, by, barW * ratio, barH);
+    ctx.strokeStyle = p.border || p.faint;
+    ctx.lineWidth = 0.8 * dpr;
+    ctx.strokeRect(bx, by, barW, barH);
+
+    ctx.font = `700 ${7.8 * dpr}px "IBM Plex Mono", monospace`;
+    ctx.fillStyle = mainCol;
+    ctx.textAlign = 'center';
+    ctx.fillText(`${isPred ? predLabel : herbLabel}·G${org.generation}`, toX(com.x), by - 3 * dpr);
+  }
+
+  // Anillos de eventos ecológicos (nacimiento, comida, caza, muerte)
+  for (const ev of ecoWorld.events) {
+    const col =
+      ev.kind === 'birth'
+        ? p.ochre
+        : ev.kind === 'bite'
+          ? p.contract
+          : ev.kind === 'eat'
+            ? p.extend
+            : p.faint;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(toX(ev.x), toY(ev.y), (6 + (1 - ev.life) * 18) * dpr, 0, Math.PI * 2);
+    ctx.strokeStyle = col;
+    ctx.globalAlpha = ev.life * 0.85;
+    ctx.lineWidth = 2 * dpr;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Correa Mano de Dios en el ecosistema
+  if (grab) {
+    const org = ecoWorld.organisms.find((o) => o.id === grab.orgId);
+    const pt = org?.body?.nodes?.[grab.nodeIdx];
+    if (pt) {
+      ctx.strokeStyle = p.cobalt;
+      ctx.lineWidth = 2 * dpr;
+      ctx.setLineDash([4 * dpr, 3 * dpr]);
+      ctx.beginPath();
+      ctx.moveTo(toX(pt.x), toY(pt.y));
+      ctx.lineTo(toX(grab.wx), toY(grab.wy));
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+
+  ctx.restore();
+  return {
+    toWorld(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const sx = ((clientX - rect.left) / Math.max(1, rect.width)) * W;
+      const sy = ((clientY - rect.top) / Math.max(1, rect.height)) * H;
+      return {
+        wx: (sx - W * 0.5) / ppm,
+        wy: (groundScreenY - sy) / ppm,
+      };
+    },
+  };
+}
+
+/**
+ * Gráfica Lotka-Volterra en tiempo real (Herbívoros vs. Depredadores vs. Brotes de comida).
+ */
+export function drawLotkaVolterraChart(
+  canvas,
+  popHistory = [],
+  { dark = false, labels = { herb: 'Herbívoros', pred: 'Depredadores', food: 'Comida' } } = {},
+) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const W = Math.round(780 * dpr);
+  const H = Math.round(135 * dpr);
+  if (canvas.width !== W || canvas.height !== H) {
+    canvas.width = W;
+    canvas.height = H;
+  }
+  const p = pal(dark);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = dark ? '#23201c' : '#ffffff';
+  ctx.fillRect(0, 0, W, H);
+  if (!popHistory.length) return;
+
+  const padL = 34 * dpr;
+  const padR = 14 * dpr;
+  const padT = 22 * dpr;
+  const padB = 20 * dpr;
+  const pw = W - padL - padR;
+  const ph = H - padT - padB;
+
+  const maxV = Math.max(10, ...popHistory.map((s) => Math.max(s.herbivores, s.predators, s.food)));
+  const xOf = (i) => padL + (popHistory.length <= 1 ? 0 : (i / (popHistory.length - 1)) * pw);
+  const yOf = (v) => padT + (1 - v / maxV) * ph;
+
+  ctx.strokeStyle = p.grid;
+  ctx.lineWidth = 1 * dpr;
+  ctx.font = `500 ${8 * dpr}px "IBM Plex Mono", monospace`;
+  ctx.fillStyle = p.faint;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  for (let i = 0; i <= 2; i++) {
+    const v = Math.round((maxV * i) / 2);
+    const y = yOf(v);
+    ctx.beginPath();
+    ctx.moveTo(padL, y);
+    ctx.lineTo(padL + pw, y);
+    ctx.stroke();
+    ctx.fillText(String(v), padL - 6 * dpr, y);
+  }
+
+  const drawSeries = (field, color, dashed = false) => {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = (dashed ? 1.5 : 2.2) * dpr;
+    if (dashed) ctx.setLineDash([4 * dpr, 3 * dpr]);
+    ctx.beginPath();
+    popHistory.forEach((pt, idx) => {
+      const x = xOf(idx);
+      const y = yOf(pt[field]);
+      if (idx === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  drawSeries('food', p.ochre, true);
+  drawSeries('herbivores', p.extend, false);
+  drawSeries('predators', p.contract, false);
+
+  // Leyenda en línea superior
+  ctx.font = `600 ${8 * dpr}px "IBM Plex Mono", monospace`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  const ly = 10 * dpr;
+  const items = [
+    { col: p.extend, txt: labels.herb },
+    { col: p.contract, txt: labels.pred },
+    { col: p.ochre, txt: labels.food },
+  ];
+  let lx = padL;
+  for (const it of items) {
+    ctx.fillStyle = it.col;
+    ctx.fillRect(lx, ly - 2 * dpr, 10 * dpr, 4 * dpr);
+    ctx.fillStyle = p.ink;
+    ctx.fillText(it.txt, lx + 14 * dpr, ly);
+    lx += (it.txt.length * 6.2 + 34) * dpr;
+  }
+
+  // Tiempo al pie
+  ctx.fillStyle = p.faint;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'top';
+  const lastT = popHistory[popHistory.length - 1]?.t ?? 0;
+  ctx.fillText(`t = ${lastT.toFixed(0)}s`, W - padR, padT + ph + 4 * dpr);
+}
+

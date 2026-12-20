@@ -1,16 +1,18 @@
 /**
- * Evoluciona offline en paralelo (worker_threads) 8 campeonas v3 reales + 2 linajes Karl Sims:
+ * Evoluciona offline en paralelo (worker_threads) 9 campeonas 2D v4 + Arena Karl Sims + 3 campeonas 3D reales:
  *  - Velocidad en Pista Plana (llano)
  *  - Velocidad en Colinas Suaves (colinas)
  *  - Velocidad en Escalones (escalones)
  *  - Velocidad en Obstáculos / Vallas (obstaculos)
  *  - Natación en Estanque Acuático (estanque)
  *  - Triatlón Anfibio Tierra -> Agua -> Colina (triatlon)
+ *  - Biomas Multimaterial Hielo · Trampolín · Barro (biomas)
  *  - Salto de Altura (salto_alto)
  *  - Salto de Longitud (salto_largo)
  *  - Arena Karl Sims (linajes Rojo y Azul coevolucionados cuerpo a cuerpo)
+ *  - Laboratorio 3D: Cuadrúpedo 3D, Trípode 3D y Hexápodo 3D con equilibrio lateral real
  *
- * Guarda hitos históricos, especies MAP-Elites y árbol filogenético en data/champions.json.
+ * Guarda hitos históricos, especies MAP-Elites, Atlas 5×5, árbol filogenético y campeonas 3D en data/champions.json.
  */
 
 import fs from 'node:fs/promises';
@@ -19,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 
 import { EvolutionEngine, ArenaCoEvolution, roundGenome } from '../src/evolution.js';
+import { EvolutionEngine3D, roundGenome3D } from '../src/physics3d.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -31,9 +34,13 @@ const PLANS = [
   { kind: 'track', key: 'obstaculos', terrainId: 'obstaculos', taskId: 'velocidad', templateId: 'saltador', gens: 34, durationSec: 8.0, seed: 512 },
   { kind: 'track', key: 'estanque', terrainId: 'estanque', taskId: 'velocidad', templateId: 'oruga', gens: 34, durationSec: 8.5, seed: 618 },
   { kind: 'track', key: 'triatlon', terrainId: 'triatlon', taskId: 'velocidad', templateId: 'cuadrupedo', gens: 36, durationSec: 10.0, seed: 733 },
+  { kind: 'track', key: 'biomas', terrainId: 'biomas', taskId: 'velocidad', templateId: 'cuadrupedo', gens: 34, durationSec: 9.0, seed: 2027 },
   { kind: 'track', key: 'salto_alto', terrainId: 'llano', taskId: 'salto_alto', templateId: 'saltador', gens: 30, durationSec: 7.5, seed: 808 },
   { kind: 'track', key: 'salto_largo', terrainId: 'llano', taskId: 'salto_largo', templateId: 'cuadrupedo', gens: 30, durationSec: 8.0, seed: 909 },
   { kind: 'arena', key: 'arena', rounds: 18, seed: 1994 },
+  { kind: '3d', key: 'cuadrupedo3d', templateId: 'cuadrupedo3d', gens: 26, durationSec: 7.0, seed: 3001 },
+  { kind: '3d', key: 'tripode3d', templateId: 'tripode3d', gens: 26, durationSec: 7.0, seed: 3002 },
+  { kind: '3d', key: 'hexapodo3d', templateId: 'hexapodo3d', gens: 26, durationSec: 7.0, seed: 3003 },
 ];
 
 function selectMilestones(snapshots, maxCount = 7) {
@@ -60,7 +67,6 @@ if (!isMainThread) {
     });
     let last = null;
     for (let r = 0; r < plan.rounds; r++) {
-      // Alternar rondas entre Sumo y Balón para evolucionar luchadores versátiles
       co.arenaMode = r % 3 === 2 ? 'balon' : 'sumo';
       last = co.evolveOneRound(6.5);
     }
@@ -75,6 +81,33 @@ if (!isMainThread) {
         rounds: plan.rounds,
         red: roundGenome(co.champLeft),
         blue: roundGenome(co.champRight),
+      },
+    });
+  } else if (plan.kind === '3d') {
+    const eng3d = new EvolutionEngine3D({
+      populationSize: 20,
+      templateId: plan.templateId,
+      seed: plan.seed,
+      mutateBody: true,
+    });
+    let last = null;
+    for (let g = 0; g < plan.gens; g++) {
+      last = eng3d.evolveOneGeneration(plan.durationSec);
+    }
+    const elapsed = ((Date.now() - t0) / 1000).toFixed(2);
+    parentPort.postMessage({
+      kind: '3d',
+      key: plan.key,
+      elapsed,
+      data: {
+        key: plan.key,
+        templateId: plan.templateId,
+        generations: plan.gens,
+        fitness: Number(eng3d.bestEver.fitness.toFixed(2)),
+        distance: Number(eng3d.bestEver.distance.toFixed(2)),
+        uprightness: eng3d.bestEver.uprightness,
+        mean: last?.mean ?? 0,
+        genome: roundGenome3D(eng3d.bestEver.genome),
       },
     });
   } else {
@@ -111,6 +144,7 @@ if (!isMainThread) {
         history: eng.history,
         snapshots: selectMilestones(eng.snapshots, 7),
         niches: eng.niches,
+        atlasGrid: eng.atlasGrid,
         phylogeny: eng.phylogeny.map((sp) => ({ ...sp, genome: roundGenome(sp.genome) })),
         lastBirth: eng.lastBirth,
       },
@@ -132,6 +166,7 @@ if (!isMainThread) {
   );
 
   const champions = {};
+  const champions3d = {};
   let arena = null;
   for (const r of results) {
     if (r.kind === 'arena') {
@@ -143,19 +178,28 @@ if (!isMainThread) {
       );
       continue;
     }
+    if (r.kind === '3d') {
+      champions3d[r.key] = r.data;
+      console.log(
+        `[3D ${r.key}] ${r.data.generations} gen en ${r.elapsed}s | ` +
+          `avance=${r.data.distance.toFixed(2)} m | fitness=${r.data.fitness.toFixed(2)} | ` +
+          `estabilidad=${r.data.uprightness}%`,
+      );
+      continue;
+    }
     const nichesCount = Object.keys(r.data.niches).length;
+    const atlasCount = Object.keys(r.data.atlasGrid || {}).length;
     const phyloCount = r.data.phylogeny.length;
     console.log(
       `[${r.key}] ${r.data.generations} gen en ${r.elapsed}s | ` +
         `mejor=${r.data.fitness.toFixed(2)} m | media=${r.mean.toFixed(2)} m | ` +
-        `marcha=${r.data.gait} | nichos=${nichesCount} | linajes=${phyloCount} | ` +
-        `morf=${r.data.genome.nodes.length}m/${r.data.genome.links.filter((l) => l.isMuscle).length}M`,
+        `marcha=${r.data.gait} | nichos=${nichesCount} | atlas=${atlasCount}/25 | linajes=${phyloCount}`,
     );
     champions[r.key] = r.data;
   }
 
   await fs.mkdir(path.dirname(OUT_FILE), { recursive: true });
-  const out = JSON.stringify({ version: 3, generatedAt: new Date().toISOString(), champions, arena });
+  const out = JSON.stringify({ version: 4, generatedAt: new Date().toISOString(), champions, arena, champions3d });
   await fs.writeFile(OUT_FILE, out, 'utf8');
   console.log(`Guardado ${OUT_FILE} (${(out.length / 1024).toFixed(1)} KB)`);
 }

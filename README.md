@@ -1,41 +1,35 @@
-# Criaturas Evolutivas v3.5
+# Criaturas Evolutivas v4
 
 **Demo en vivo:** [https://andres-dlt.github.io/criaturas-evolutivas/](https://andres-dlt.github.io/criaturas-evolutivas/)
 
-Secuela biomecánica de [`carreteras-neuronales`](https://github.com/Andres-DLT/carreteras-neuronales) e inspirada en *Evolved Virtual Creatures* (Karl Sims, 1994): **laboratorio visual e interactivo** para aprender cómo la evolución diseña cuerpos, músculos y cerebros desde cero — todo en JavaScript puro sin dependencias externas.
+Secuela biomecánica de [`carreteras-neuronales`](https://github.com/Andres-DLT/carreteras-neuronales) e inspirada en *Evolved Virtual Creatures* (Karl Sims, 1994): **laboratorio visual e interactivo** de neuroevolución, vida artificial abierta y física tridimensional real — sin instalación y 100% en el navegador (ES / EN, Claro / Oscuro).
 
-## Experiencia educativa y visual (v3.5)
+## Novedades de v4 (Vida Artificial + Biomecánica Avanzada + Laboratorio 3D)
 
-- **Modo Guiado vs. Laboratorio completo:** arranca con una interfaz limpia enfocada en aprender viendo y tocando; el laboratorio completo (MAP-Elites, filogenia, perturbaciones y Worker +50) queda a 1 clic.
-- **5 experimentos guiados en 30 segundos:** física de músculos y gravedad lunar, cerebro con visión láser y cirugía de músculos, comparativa lado a lado **Gen 1 (sin entrenar) vs. Campeona**, adaptación anfibia en Triatlón con diagrama Hildebrand y coevolución en Arena Karl Sims.
-- **Genética visual (`Padre A × Padre B → Hijo Mutado`):** diagrama con mini-siluetas anatómicas reales que resalta en ámbar cada mutación al pulsar **`+1 gen paso a paso`**.
-- **Leyendas cromáticas, bandas agrupadas en el cerebro (`RITMO` / `CUERPO` / `VISIÓN`) y fichas `? Explicación`** en cada instrumento.
-- **Asistente biomecánico en el Editor:** guía en 3 pasos, diagnóstico en vivo (conectividad, músculos, agarre y regla de triangulación de Maxwell) y botón **Reforzar triángulos**.
+1. **Plasticidad Hebbiana en vida ([`src/physics.js`](src/physics.js), [`src/evolution.js`](src/evolution.js)):**
+   - Regla sináptica local evolvible (`eta, a, b, c`) que reajusta los pesos `deltaW2` *durante la vida de la criatura* (efecto Baldwin) y acelera la compensación cuando paralizas un músculo (`M1..Mk`).
+   - Las sinapsis que se adaptan en vivo brillan en **ámbar dorado** dentro del cerebro caja de cristal junto a la métrica `|Δw|`.
+2. **Cuerpo blando hidrostático y Biomas multimaterial:**
+   - Presión hidrostática interna sobre la envolvente convexa para conservar volumen y resistir aplastamiento.
+   - Nuevo terreno **`Biomas (Hielo · Barro · Trampolín)`** combinando fricción glacial (`0.08×`), lanzamiento elástico y arrastre viscoso.
+3. **Atlas 5×5 MAP-Elites + Pool Multi-Worker de Islas Evolutivas ([`src/worker_pool.js`](src/worker_pool.js)):**
+   - Mapa de calor interactivo de 25 nichos (*Complejidad morfológica × Eficiencia energética*) con mini-siluetas clicables.
+   - **`+50 gen (Multi-Worker)`** lanza hasta 4 Web Workers paralelos en islas independientes y fusiona sus élites, nichos y Atlas 5×5.
+4. **Modo 5 — Ecosistema Vivo ([`src/ecosystem.js`](src/ecosystem.js)):**
+   - Mundo continuo de Vida Artificial sin función de fitness fija: brotes energéticos regenerativos, **Herbívoros** vs. **Depredadores**, gasto metabólico real, **nacimientos con mutación topológica** al superar el umbral de energía, reciclaje de nutrientes al morir, *Mano de Dios* (clic para sembrar comida o arrastrar criaturas) y **gráfica poblacional Lotka-Volterra** en tiempo real.
+5. **Modo 6 — Laboratorio 3D Real ([`src/physics3d.js`](src/physics3d.js), [`src/renderer3d.js`](src/renderer3d.js)):**
+   - Motor físico 3D real `(x, y, z)` con equilibrio lateral (*pitch* y *roll*), 12 sensores propios 3D y visor interactivo en **Three.js** local (`vendor/three.min.js`).
+   - 3 arquetipos 3D preevolucionados (**Cuadrúpedo 3D**, **Trípode 3D**, **Hexápodo 3D**), botón **`Empuje lateral Z`** para probar recuperación de equilibrio, evolución **`+10 gen 3D`** en Web Worker y **`Extruir mi criatura 2D → 3D`** directo desde el Escultor.
 
-## Motor científico completo (v3)
+## Experiencia educativa visual y motor base (v3.5)
 
-1. **Arena Karl Sims de coevolución competitiva (`Modo 4`):**
-   - Colisión física real nodo ↔ nodo y nodo ↔ segmento entre dos criaturas y contra un balón elástico.
-   - 3 modalidades: **Sumo en Plataforma**, **Rey de la Colina** y **Duelo de Balón**, con **Coevolución armamentista en Web Worker** (Linaje Rojo vs. Linaje Azul) o duelo directo con tu criatura esculpida.
-2. **"Mano de Dios" y laboratorio de perturbaciones en vivo (`Modo 1`):**
-   - Agarra, levanta o haz tropezar a la criatura en plena carrera directamente con el cursor.
-   - Cambia en tiempo real la **gravedad** (`Tierra 1.00g`, `Luna 0.16g`, `Marte 0.38g`, `Hiper-G 2.00g`), el **viento** (`±5 m/s`) y **suelta cajas físicas** sobre la pista.
-3. **Hidrodinámica 2D y criaturas anfibias ([`src/physics.js`](src/physics.js)):**
-   - Empuje hidrostático de Arquímedes + **arrastre anisotrópico perpendicular a cada enlace** (propulsión real de aleta/remo).
-   - Nuevos terrenos **`Estanque (Natación)`** y **`Triatlón Anfibio`** (Tierra → Fosa de agua → Colinas), sumando **6 terrenos** y **3 desafíos olímpicos**.
-4. **Instrumento biomecánico "Caja de Cristal" ([`src/renderer.js`](src/renderer.js)):**
-   - **3 rayos láser de visión** (`+1.0 m`, `+2.2 m`, `+3.6 m`) proyectados en vivo sobre los obstáculos.
-   - **Diagrama de pisadas Hildebrand** en tiempo real con factor de apoyo (*duty factor*) y clasificación automática de marcha (**Trote**, **Galope**, **Salto**, **Natación ondulante**, **Paso peristáltico**).
-   - **Cerebro recurrente de 14 sensores** con arcos de memoria Elman, fatiga metabólica y **cirugía en vivo** (clic en `M1..Mk` para paralizar/restaurar cualquier músculo).
-5. **Árbol filogenético vivo + MAP-Elites ([`src/evolution.js`](src/evolution.js)):**
-   - Registro genealógico de especiación morfológica con mini-siluetas anatómicas clicables para viajar a cualquier ancestro o rama evolucionada, junto a la galería de nichos MAP-Elites y la máquina del tiempo en la curva de fitness.
-6. **Mesa de diseño biomecánico (`Modo 2`) y Duelo en pista (`Modo 3`):**
-   - Rejilla magnética, simetría, `Ctrl+Z`/`Ctrl+Y`, inspector de masa/agarre/amplitud, prueba de gravedad en vivo, compartir por URL `#creature=...` y exportar/importar JSON.
+- **Modo Guiado vs. Laboratorio completo:** revelación progresiva con **6 experimentos guiados**, comparativa **Gen 1 vs. Campeona**, genética visual **`Padre A × Padre B → Hijo Mutado`**, fichas **`? Explicación`** en cada instrumento y asistente biomecánico (regla de Maxwell) en el Escultor.
+- **Hidrodinámica 2D (Estanque y Triatlón Anfibio)**, **diagrama de marcha Hildebrand**, **árbol filogenético clicable**, **Arena Karl Sims** (Sumo, Rey de la Colina, Duelo de Balón) y exportación/importación JSON + URL `#creature=...`.
 
 ## Desarrollo y pruebas
 
 ```bash
-# Evolucionar offline en paralelo las 8 campeonas + 2 linajes Karl Sims
+# Evolucionar offline en paralelo las 9 campeonas 2D (con Atlas 5×5), Arena Karl Sims y 3 campeonas 3D
 node scripts/evolve_champions.mjs
 
 # Ejecutar la suite completa de pruebas (Node 22+)
