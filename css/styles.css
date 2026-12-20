@@ -308,10 +308,19 @@ select {
 .race-win { color: var(--vermilion); font-weight: 700; }
 
 .site-footer {
-  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;
-  padding-top: 10px; border-top: 1px solid var(--border); font-size: 0.82rem; color: var(--ink-faint);
+  display: flex; flex-direction: column; gap: 8px;
+  padding-top: 11px; border-top: 1px solid var(--border); font-size: 0.8rem; color: var(--ink-faint);
 }
+.footer-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; width: 100%; }
 .site-footer a { color: var(--cobalt); text-decoration: none; font-weight: 500; }
+.portfolio-strip {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; width: 100%;
+  padding-top: 6px; border-top: 1px dashed var(--border); font-size: 0.76rem;
+}
+.pf-label { font-weight: 600; color: var(--ink-soft); }
+.portfolio-strip a { color: var(--ink-soft); text-decoration: none; padding: 2px 7px; border-radius: 99px; }
+.portfolio-strip a:hover { background: var(--bg-well); color: var(--ink); }
+.portfolio-strip a.is-current { background: var(--cobalt-soft); color: var(--cobalt); font-weight: 600; }
 
 @media (max-width: 1080px) {
   .evolve-grid { grid-template-columns: 1fr; }

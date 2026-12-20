@@ -324,6 +324,7 @@ export const I18N = {
     brainMuscleStateOff: 'Músculo M{n} · PARALIZADO (clic para restaurar)',
     brainSensorState: 'Sensor {name}: {v}',
     brainAblatedCount: '{n} músculo(s) paralizado(s) · plasticidad |Δw|={p}',
+    pfSeries: 'Explora la serie:',
   },
   en: {
     appTitle: 'Evolving Creatures',
@@ -640,6 +641,7 @@ export const I18N = {
     brainMuscleStateOff: 'Muscle M{n} · PARALYZED (click to restore)',
     brainSensorState: 'Sensor {name}: {v}',
     brainAblatedCount: '{n} muscle(s) paralyzed · plasticity |Δw|={p}',
+    pfSeries: 'Explore the series:',
   },
 };
 
