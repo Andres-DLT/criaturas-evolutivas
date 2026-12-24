@@ -56,6 +56,9 @@ import {
 import { Scene3DViewer } from './renderer3d.js';
 import { CreatureEditor } from './editor.js';
 import { createTranslator } from './i18n.js';
+import { readUrlState, buildUrlState } from './urlstate.js';
+
+const TOUR_KEY = 'criaturas_tour_v1';
 
 const NICHE_I18N = {
   ligera: 'nicheLigera',
@@ -108,11 +111,18 @@ class CriaturasApp {
     this.plasticityEnabled = true;
     this.hydrostaticEnabled = true;
 
-    // Educativo: 6 lecciones + comparativa Gen 1 vs. Campeona
+    // Educativo: 6 lecciones + comparativa Gen 1 vs. Campeona + estado compartible + tour
     this.currentLesson = 0;
     this.completedLessons = new Set();
     this.lessonsVisible = true;
     this.compareGen1 = false;
+    this.seed = 2026;
+    this._bootstrapping = true;
+    this._copyFeedbackActive = false;
+    this._copyToastTimer = null;
+    this._toastKey = null;
+    this._tourStep = 0;
+    this._tourOpen = false;
 
     // Entorno interactivo: gravedad, viento, cajas y Mano de Dios
     this.gravityScale = 1.0;
@@ -231,6 +241,8 @@ class CriaturasApp {
       btnOpenLab: id('btn-open-lab'),
       terrainSelect: id('terrain-select'),
       taskSelect: id('task-select'),
+      btnCopyLink: id('btn-copy-link'),
+      copyToast: id('copy-toast'),
       btnLang: id('btn-lang'),
       btnTheme: id('btn-theme'),
       mGen: id('metric-gen'),
@@ -423,6 +435,7 @@ class CriaturasApp {
       this.crates.length = 0;
       this.el.btnClearCrates.hidden = true;
       this.loadChampionForCurrent();
+      this._syncUrl();
       if (this.mode === 'race') this.startRace();
     });
 
@@ -438,9 +451,11 @@ class CriaturasApp {
       this.crates.length = 0;
       this.el.btnClearCrates.hidden = true;
       this.loadChampionForCurrent();
+      this._syncUrl();
       if (this.mode === 'race') this.startRace();
     });
 
+    this.el.btnCopyLink?.addEventListener('click', () => this._copyStateUrl());
     this.el.btnLang.addEventListener('click', () => this.setLanguage(this.i18n.lang === 'es' ? 'en' : 'es'));
     this.el.btnTheme.addEventListener('click', () => this.setTheme(this.theme === 'light' ? 'dark' : 'light'));
 
@@ -501,7 +516,7 @@ class CriaturasApp {
       this._cancelWorker();
       this.compareGen1 = false;
       this._syncCompareButton();
-      this.resetFreshPopulation();
+      this.resetFreshPopulation(true);
     });
     this.el.btnCancelWorker.addEventListener('click', () => this._cancelWorker());
     this.el.btnCancelRaceTrain.addEventListener('click', () => this._cancelWorker());
@@ -768,9 +783,172 @@ class CriaturasApp {
     });
   }
 
+  _syncUrl() {
+    if (this._bootstrapping || !this.el || !this.i18n) return;
+    const q = buildUrlState({
+      view: this.viewMode,
+      lang: this.i18n.lang,
+      lesson: this.currentLesson,
+      seed: this.seed,
+      mode: this.mode,
+      terrain: this.terrainId,
+    });
+    const hash = window.location.hash.startsWith('#creature=') ? window.location.hash : '';
+    try {
+      history.replaceState(null, '', q + hash);
+    } catch {
+      /* file:// */
+    }
+  }
+
+  async _copyTextToClipboard(text) {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {
+      // Fallback below when clipboard API is unavailable or denied
+    }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  _showCopyFeedback(toastKey, statusKey) {
+    this._toastKey = toastKey;
+    this._copyFeedbackActive = true;
+    if (this.el.btnCopyLink) {
+      this.el.btnCopyLink.textContent = this.i18n.t('btnLinkCopied');
+      this.el.btnCopyLink.classList.add('is-copied');
+    }
+    if (this.el.copyToast) {
+      this.el.copyToast.textContent = this.i18n.t(toastKey);
+      this.el.copyToast.hidden = false;
+    }
+    if (statusKey) this._setStatus(statusKey);
+    clearTimeout(this._copyToastTimer);
+    this._copyToastTimer = setTimeout(() => {
+      this._copyFeedbackActive = false;
+      this._toastKey = null;
+      if (this.el.btnCopyLink) {
+        this.el.btnCopyLink.textContent = this.i18n.t('btnCopyLink');
+        this.el.btnCopyLink.classList.remove('is-copied');
+      }
+      if (this.el.copyToast) {
+        this.el.copyToast.hidden = true;
+      }
+    }, 2400);
+  }
+
+  async _copyStateUrl() {
+    this._syncUrl();
+    await this._copyTextToClipboard(window.location.href);
+    this._showCopyFeedback('toastLinkCopied', 'statusLinkCopied');
+  }
+
+  _renderTourStep() {
+    const box = document.getElementById('tour');
+    if (!box) return;
+    const step = this._tourStep;
+    box.setAttribute('aria-labelledby', `tour-t-${step}`);
+    box.querySelectorAll('[data-tour-step]').forEach((n) => {
+      n.hidden = Number(n.dataset.tourStep) !== step;
+    });
+    box.querySelectorAll('[data-tour-dot]').forEach((d) => {
+      d.classList.toggle('is-active', Number(d.dataset.tourDot) === step);
+    });
+    const countEl = box.querySelector('#tour-count');
+    if (countEl) countEl.textContent = `${step + 1} / 3`;
+    const prevEl = box.querySelector('#tour-prev');
+    if (prevEl) {
+      prevEl.hidden = step === 0;
+      prevEl.textContent = this.i18n.t('tourPrev');
+    }
+    const skipEl = box.querySelector('#tour-skip');
+    if (skipEl) skipEl.textContent = this.i18n.t('tourSkip');
+    const nextEl = box.querySelector('#tour-next');
+    if (nextEl) nextEl.textContent = this.i18n.t(step === 2 ? 'tourDone' : 'tourNext');
+  }
+
+  _initTour() {
+    let done = false;
+    try {
+      done = localStorage.getItem(TOUR_KEY) === '1';
+    } catch {
+      /* ignore */
+    }
+    if (done) return;
+    const box = document.getElementById('tour');
+    if (!box) return;
+    this._tourStep = 0;
+    this._tourOpen = true;
+
+    const close = () => {
+      this._tourOpen = false;
+      box.hidden = true;
+      try {
+        localStorage.setItem(TOUR_KEY, '1');
+      } catch {
+        /* ignore */
+      }
+      document.removeEventListener('keydown', onKey);
+    };
+    const next = () => {
+      if (this._tourStep >= 2) close();
+      else {
+        this._tourStep += 1;
+        this._renderTourStep();
+      }
+    };
+    const prev = () => {
+      if (this._tourStep > 0) {
+        this._tourStep -= 1;
+        this._renderTourStep();
+      }
+    };
+    const onKey = (e) => {
+      if (!this._tourOpen) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        close();
+      } else if (box.contains(document.activeElement)) {
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          next();
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          prev();
+        }
+      }
+    };
+
+    box.querySelector('#tour-next')?.addEventListener('click', next);
+    box.querySelector('#tour-prev')?.addEventListener('click', prev);
+    box.querySelector('#tour-skip')?.addEventListener('click', close);
+    box.querySelector('#tour-close')?.addEventListener('click', close);
+    document.addEventListener('keydown', onKey);
+    box.hidden = false;
+    this._renderTourStep();
+    box.querySelector('#tour-next')?.focus();
+  }
+
   setViewMode(nextMode) {
     this.viewMode = nextMode === 'lab' ? 'lab' : 'guided';
     document.body.dataset.view = this.viewMode;
+    document.title = `${this.i18n.t('appTitle')} — ${this.i18n.t(this.viewMode === 'lab' ? 'viewLab' : 'viewGuided')}`;
+    this._syncUrl();
     this.el.btnViewGuided.classList.toggle('is-active', this.viewMode === 'guided');
     this.el.btnViewLab.classList.toggle('is-active', this.viewMode === 'lab');
     if (this.viewMode === 'lab') {
@@ -786,6 +964,7 @@ class CriaturasApp {
   selectLesson(idx) {
     this.currentLesson = ((idx % LESSONS.length) + LESSONS.length) % LESSONS.length;
     const spec = LESSONS[this.currentLesson];
+    this._syncUrl();
     this.el.lessonTabs.forEach((t, i) => {
       t.classList.toggle('is-active', i === this.currentLesson);
       t.classList.toggle('is-done', this.completedLessons.has(i));
@@ -925,6 +1104,7 @@ class CriaturasApp {
   }
 
   async _bootstrap() {
+    this._bootstrapping = true;
     try {
       const res = await fetch('data/champions.json');
       if (res.ok) this.championsData = await res.json();
@@ -947,20 +1127,29 @@ class CriaturasApp {
       }
     }
 
-    document.querySelectorAll('[data-i18n]').forEach((n) => {
-      const k = n.getAttribute('data-i18n');
-      if (k === 'themeDark' || k === 'themeLight') return;
-      n.textContent = this.i18n.t(k);
-    });
-    this.selectLesson(0);
+    const url = readUrlState(window.location.search, window.location.hash);
+    if (url.seed != null) this.seed = url.seed;
+    if (url.lang) this.i18n.setLang(url.lang);
+    if (url.terrain) {
+      this.terrainId = url.terrain;
+      this.el.terrainSelect.value = url.terrain;
+    }
+    this.setViewMode(url.view ?? 'guided');
+    this.selectLesson(url.lesson ?? 0);
     this.loadChampionForCurrent();
     this.editor.loadGenome(this.customGenome);
     this.startArena();
     if (loadedFromHash) {
       this._setStatus('statusSharedLoaded');
       this.switchMode('editor');
+    } else if (url.mode && url.mode !== 'evolve') {
+      this.switchMode(url.mode);
     }
+    this.setLanguage(this.i18n.lang);
+    this._bootstrapping = false;
     this._startLoop();
+    this._initTour();
+    this._syncUrl();
   }
 
   _dropCrateInFront() {
@@ -1043,7 +1232,7 @@ class CriaturasApp {
         baseGenome: champ.genome,
         mutateBody: true,
         mutateTopology: this.mutateTopology,
-        seed: 2026,
+        seed: this.seed ?? 2026,
         initialGeneration: champ.generations,
         initialHistory: champ.history || [],
         initialSnapshots:
@@ -1088,12 +1277,15 @@ class CriaturasApp {
     this._redrawFitness();
   }
 
-  resetFreshPopulation() {
+  resetFreshPopulation(freshSeed = false) {
     this.inspectedGen = null;
     this.activeNicheId = null;
     this.activeAtlasKey = null;
     this.activeSpeciesId = null;
     this.el.btnBackLatest.hidden = true;
+    if (freshSeed || this.seed == null) {
+      this.seed = 42 + Math.floor(Math.random() * 9999);
+    }
     const tpl =
       this.terrainId === 'estanque'
         ? 'oruga'
@@ -1107,7 +1299,7 @@ class CriaturasApp {
       templateId: tpl,
       mutateBody: true,
       mutateTopology: this.mutateTopology,
-      seed: 42 + Math.floor(Math.random() * 999),
+      seed: this.seed,
     });
     this.engine.evolveOneGeneration(6.5);
     this.activeSpeciesId = this.engine.phylogeny[0]?.id ?? null;
@@ -1118,6 +1310,7 @@ class CriaturasApp {
     this._redrawPhylogeny();
     this._redrawFitness();
     this._setStatus('statusPopFresh');
+    this._syncUrl();
   }
 
   _spawnGenerationBodies(singleGenome = null) {
@@ -1714,6 +1907,7 @@ class CriaturasApp {
       this._syncGravityButton();
     }
     this.mode = mode;
+    this._syncUrl();
     this.el.modeBtns.forEach((b) => {
       const on = b.dataset.mode === mode;
       b.classList.toggle('is-active', on);
@@ -2000,17 +2194,14 @@ class CriaturasApp {
   async _shareGenomeUrl(genome) {
     const encoded = encodeGenomeToHash(genome);
     const nextHash = `#creature=${encoded}`;
+    this._syncUrl();
     try {
-      window.history.replaceState(null, '', nextHash);
+      window.history.replaceState(null, '', window.location.search + nextHash);
     } catch {
       window.location.hash = nextHash;
     }
-    try {
-      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(window.location.href);
-    } catch {
-      // Silencioso si el navegador restringe portapapeles
-    }
-    this._setStatus('statusSharedCopied');
+    await this._copyTextToClipboard(window.location.href);
+    this._showCopyFeedback('statusSharedCopied', 'statusSharedCopied');
   }
 
   _exportGenomeJson() {
@@ -2045,6 +2236,7 @@ class CriaturasApp {
 
   setLanguage(lang) {
     this.i18n.setLang(lang);
+    this._syncUrl();
     document.documentElement.lang = lang;
     document.title = `${this.i18n.t('appTitle')} — ${this.i18n.t(this.viewMode === 'lab' ? 'viewLab' : 'viewGuided')}`;
     this.el.btnLang.textContent = lang === 'es' ? 'ES / en' : 'es / EN';
@@ -2053,11 +2245,25 @@ class CriaturasApp {
       if (k === 'themeDark' || k === 'themeLight') return;
       n.textContent = this.i18n.t(k);
     });
+    document.querySelectorAll('[data-i18n-aria]').forEach((n) => {
+      const k = n.getAttribute('data-i18n-aria');
+      n.setAttribute('aria-label', this.i18n.t(k));
+    });
+    if (this.el.btnCopyLink) {
+      this.el.btnCopyLink.textContent = this._copyFeedbackActive
+        ? this.i18n.t('btnLinkCopied')
+        : this.i18n.t('btnCopyLink');
+    }
+    if (this.el.copyToast && !this.el.copyToast.hidden && this._toastKey) {
+      this.el.copyToast.textContent = this.i18n.t(this._toastKey);
+    }
     this.el.btnTheme.textContent = this.theme === 'light' ? this.i18n.t('themeDark') : this.i18n.t('themeLight');
     this.el.btnPause.textContent = this.isPaused ? this.i18n.t('btnResume') : this.i18n.t('btnPause');
     this.el.btnToggleLessons.textContent = this.lessonsVisible
       ? this.i18n.t('btnHideLessons')
       : this.i18n.t('btnShowLessons');
+    if (this._tourOpen) this._renderTourStep();
+    if (this.editor.testingGravity) this.editor._testLabel = this.i18n.t('gravityLabel');
     this._syncCompareButton();
     this._syncGravityButton();
     this.selectLesson(this.currentLesson);

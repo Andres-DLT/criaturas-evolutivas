@@ -4,7 +4,21 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Criaturas Evolutivas — Laboratorio visual de neuroevolución y biomecánica</title>
-  <meta name="description" content="Laboratorio educativo visual para entender cómo la evolución diseña cuerpos, músculos y cerebros neuronales desde cero: 5 experimentos guiados, genética visual Padre×Padre→Hijo, comparativa Gen 1 vs. Campeona y Arena Karl Sims.">
+  <meta name="description" content="Laboratorio educativo visual para entender cómo la evolución diseña cuerpos, músculos y cerebros neuronales desde cero: 6 experimentos guiados, genética visual Padre×Padre→Hijo, comparativa Gen 1 vs. Campeona, Arena Karl Sims, Ecosistema Vivo y Laboratorio 3D.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Criaturas Evolutivas">
+  <meta property="og:title" content="Criaturas Evolutivas — Visual Neuroevolution &amp; Biomechanics Lab">
+  <meta property="og:description" content="Watch soft-body creatures evolve bodies, muscles, and Hebbian neural brains from scratch, sculpt your own species, and race the champion.">
+  <meta property="og:url" content="https://andres-dlt.github.io/criaturas-evolutivas/">
+  <meta property="og:image" content="https://andres-dlt.github.io/criaturas-evolutivas/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Criaturas Evolutivas — Editorial neuroevolution and soft-body biomechanics lab">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Criaturas Evolutivas — Visual Neuroevolution &amp; Biomechanics Lab">
+  <meta name="twitter:description" content="Watch soft-body creatures evolve bodies, muscles, and Hebbian neural brains from scratch, sculpt your own species, and race the champion.">
+  <meta name="twitter:image" content="https://andres-dlt.github.io/criaturas-evolutivas/assets/og.png">
+  <meta name="twitter:image:alt" content="Criaturas Evolutivas — Editorial neuroevolution and soft-body biomechanics lab">
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -25,13 +39,13 @@
       </div>
 
       <div class="masthead-controls">
-        <div class="view-toggle" role="group" aria-label="Nivel de interfaz">
+        <div class="view-toggle" role="group" aria-label="Nivel de interfaz" data-i18n-aria="ariaViewToggle">
           <button type="button" id="btn-view-guided" class="seg-btn is-active" data-view-target="guided" data-i18n="viewGuided">Guiado</button>
           <button type="button" id="btn-view-lab" class="seg-btn" data-view-target="lab" data-i18n="viewLab">Laboratorio</button>
         </div>
         <label class="field-compact">
           <span data-i18n="terrainLabel">Terreno</span>
-          <select id="terrain-select" aria-label="Seleccionar terreno">
+          <select id="terrain-select" aria-label="Seleccionar terreno" data-i18n-aria="ariaTerrainSelect">
             <option value="llano" data-i18n="tLlano">Pista Plana</option>
             <option value="colinas" data-i18n="tColinas">Colinas Suaves</option>
             <option value="escalones" data-i18n="tEscalones">Escalones</option>
@@ -43,20 +57,21 @@
         </label>
         <label class="field-compact lab-only">
           <span data-i18n="taskLabel">Desafío</span>
-          <select id="task-select" aria-label="Seleccionar desafío">
+          <select id="task-select" aria-label="Seleccionar desafío" data-i18n-aria="ariaTaskSelect">
             <option value="velocidad" data-i18n="taskVelocidad">Velocidad (35 m)</option>
             <option value="salto_alto" data-i18n="taskSaltoAlto">Salto de Altura</option>
             <option value="salto_largo" data-i18n="taskSaltoLargo">Salto de Longitud</option>
           </select>
         </label>
-        <div class="btn-group">
+        <div class="btn-group masthead-actions">
+          <button type="button" id="btn-copy-link" class="btn btn-ghost" data-i18n="btnCopyLink">Copiar enlace</button>
           <button type="button" id="btn-lang" class="btn btn-ghost mono">ES / en</button>
           <button type="button" id="btn-theme" class="btn btn-ghost" data-i18n="themeDark">Oscuro</button>
         </div>
       </div>
     </header>
 
-    <section class="telemetry-strip" aria-label="Métricas evolutivas">
+    <section class="telemetry-strip" aria-label="Métricas evolutivas" data-i18n-aria="ariaTelemetry">
       <div class="metric">
         <span class="metric-label" data-i18n="mGen">Generación</span>
         <strong id="metric-gen" class="metric-value mono">0</strong>
@@ -79,11 +94,11 @@
       </div>
       <div class="metric">
         <span class="metric-label" data-i18n="mStatus">Estado</span>
-        <strong id="metric-status" class="metric-value">Cargando…</strong>
+        <strong id="metric-status" class="metric-value" data-i18n="statusLoading">Cargando…</strong>
       </div>
     </section>
 
-    <nav class="mode-bar" role="tablist" aria-label="Modos de Criaturas Evolutivas">
+    <nav class="mode-bar" role="tablist" aria-label="Modos de Criaturas Evolutivas" data-i18n-aria="ariaModeBar">
       <button type="button" class="mode-btn is-active" role="tab" id="btn-mode-evolve" data-mode="evolve" aria-selected="true" data-i18n="modeEvolve">1. Evolución en Vivo</button>
       <button type="button" class="mode-btn" role="tab" id="btn-mode-editor" data-mode="editor" aria-selected="false" data-i18n="modeEditor">2. Esculpir Criatura</button>
       <button type="button" class="mode-btn" role="tab" id="btn-mode-race" data-mode="race" aria-selected="false" data-i18n="modeRace">3. Duelo en Pista</button>
@@ -94,7 +109,7 @@
     </nav>
 
     <!-- RECORRIDO EDUCATIVO VISUAL (6 EXPERIMENTOS INTERACTIVOS) -->
-    <section id="lesson-strip" class="lesson-card" aria-label="Recorrido interactivo">
+    <section id="lesson-strip" class="lesson-card" aria-label="Recorrido interactivo" data-i18n-aria="ariaLessons">
       <div class="lesson-top">
         <span class="lesson-kicker" data-i18n="lessonsHeader">Aprende viendo y tocando (6 experimentos rápidos)</span>
         <div class="lesson-tabs" role="tablist">
@@ -185,7 +200,7 @@
 
       <div id="worker-progress-wrap" class="progress-banner" hidden>
         <div class="progress-head">
-          <span id="worker-progress-text" class="mono">Worker…</span>
+          <span id="worker-progress-text" class="mono" data-i18n="progressWorkerInit">Worker…</span>
           <button type="button" id="btn-cancel-worker" class="btn btn-ghost btn-xs" data-i18n="btnCancelWorker">Detener</button>
         </div>
         <div class="progress-track"><div id="worker-progress-fill" class="progress-fill"></div></div>
@@ -194,8 +209,8 @@
       <div class="evolve-grid">
         <div class="main-col">
           <div class="canvas-card">
-            <canvas id="evolve-canvas" width="860" height="370" aria-label="Pista de evolución biomecánica"></canvas>
-            <div class="visual-legend" aria-label="Leyenda visual de la pista">
+            <canvas id="evolve-canvas" width="860" height="370" aria-label="Pista de evolución biomecánica" data-i18n-aria="ariaEvolveCanvas"></canvas>
+            <div class="visual-legend" aria-label="Leyenda visual de la pista" data-i18n-aria="ariaLegend">
               <span class="leg-item"><i class="swatch sw-contract"></i><span data-i18n="legContract">Músculo contrae</span></span>
               <span class="leg-item"><i class="swatch sw-extend"></i><span data-i18n="legExtend">Músculo estira</span></span>
               <span class="leg-item"><i class="swatch sw-bone"></i><span data-i18n="legBone">Hueso rígido</span></span>
@@ -219,7 +234,7 @@
             </div>
             <div id="help-genetics" class="edu-drawer" hidden data-i18n="helpGenetics"></div>
             <div class="mini-frame">
-              <canvas id="genetics-canvas" width="780" height="130" aria-label="Diagrama visual de cruce y mutación"></canvas>
+              <canvas id="genetics-canvas" width="780" height="130" aria-label="Diagrama visual de cruce y mutación" data-i18n-aria="ariaGeneticsCanvas"></canvas>
             </div>
             <div id="genetics-badges" class="badge-row"></div>
           </article>
@@ -246,7 +261,7 @@
             </div>
             <div id="help-atlas" class="edu-drawer" hidden data-i18n="helpAtlas"></div>
             <div class="mini-frame">
-              <canvas id="atlas-canvas" width="780" height="220" aria-label="Mapa de calor 5x5 MAP-Elites"></canvas>
+              <canvas id="atlas-canvas" width="780" height="220" aria-label="Mapa de calor 5x5 MAP-Elites" data-i18n-aria="ariaAtlasCanvas"></canvas>
             </div>
           </article>
 
@@ -260,7 +275,7 @@
             </div>
             <div id="help-phylo" class="edu-drawer" hidden data-i18n="helpPhylo"></div>
             <div class="mini-frame">
-              <canvas id="phylogeny-canvas" width="820" height="156" aria-label="Árbol filogenético interactivo"></canvas>
+              <canvas id="phylogeny-canvas" width="820" height="156" aria-label="Árbol filogenético interactivo" data-i18n-aria="ariaPhyloCanvas"></canvas>
             </div>
           </article>
         </div>
@@ -276,7 +291,7 @@
             </div>
             <div id="help-brain" class="edu-drawer" hidden data-i18n="helpBrain"></div>
             <div class="mini-frame">
-              <canvas id="brain-canvas" width="320" height="202" aria-label="Red neuronal interactiva"></canvas>
+              <canvas id="brain-canvas" width="320" height="202" aria-label="Red neuronal interactiva" data-i18n-aria="ariaBrainCanvas"></canvas>
             </div>
             <div class="micro-legend">
               <span><i class="swatch sw-contract"></i><span data-i18n="brainLegendContract">Rojo: contrae</span></span>
@@ -294,7 +309,7 @@
             </div>
             <div id="help-gait" class="edu-drawer" hidden data-i18n="helpGait"></div>
             <div class="mini-frame">
-              <canvas id="gait-canvas" width="320" height="118" aria-label="Diagrama de pisadas Hildebrand"></canvas>
+              <canvas id="gait-canvas" width="320" height="118" aria-label="Diagrama de pisadas Hildebrand" data-i18n-aria="ariaGaitCanvas"></canvas>
             </div>
           </article>
 
@@ -308,7 +323,7 @@
             </div>
             <div id="help-fitness" class="edu-drawer" hidden data-i18n="helpFitness"></div>
             <div class="mini-frame">
-              <canvas id="fitness-canvas" width="320" height="145" aria-label="Curva de fitness interactiva"></canvas>
+              <canvas id="fitness-canvas" width="320" height="145" aria-label="Curva de fitness interactiva" data-i18n-aria="ariaFitnessCanvas"></canvas>
             </div>
             <p id="timeline-readout" class="muted-note" data-i18n="fitnessHint">Haz clic en cualquier generación de la gráfica para reproducir a su líder.</p>
           </article>
@@ -333,7 +348,7 @@
           </div>
         </div>
 
-        <div class="steps-recipe" aria-label="Pasos para diseñar tu criatura">
+        <div class="steps-recipe" aria-label="Pasos para diseñar tu criatura" data-i18n-aria="ariaEditorSteps">
           <span class="step-pill" data-i18n="edStep1">1. Coloca masas (articulaciones)</span>
           <span class="step-arrow">→</span>
           <span class="step-pill" data-i18n="edStep2">2. Une con huesos (soporte) y músculos (motor)</span>
@@ -391,7 +406,7 @@
         </div>
 
         <div class="canvas-card">
-          <canvas id="editor-canvas" width="740" height="350" aria-label="Editor interactivo de criatura"></canvas>
+          <canvas id="editor-canvas" width="740" height="350" aria-label="Editor interactivo de criatura" data-i18n-aria="ariaEditorCanvas"></canvas>
         </div>
 
         <div class="editor-actions">
@@ -416,7 +431,7 @@
 
         <div id="race-progress-wrap" class="progress-banner" hidden>
           <div class="progress-head">
-            <span id="race-progress-text" class="mono">Entrenando…</span>
+            <span id="race-progress-text" class="mono" data-i18n="progressTrainingInit">Entrenando…</span>
             <button type="button" id="btn-cancel-race-train" class="btn btn-ghost btn-xs" data-i18n="btnCancelWorker">Detener</button>
           </div>
           <div class="progress-track"><div id="race-progress-fill" class="progress-fill"></div></div>
@@ -424,7 +439,7 @@
 
         <div id="race-scoreboard" class="race-scoreboard mono"></div>
         <div class="canvas-card">
-          <canvas id="race-canvas" width="860" height="370" aria-label="Carrera contra la campeona"></canvas>
+          <canvas id="race-canvas" width="860" height="370" aria-label="Carrera contra la campeona" data-i18n-aria="ariaRaceCanvas"></canvas>
         </div>
       </article>
     </section>
@@ -469,7 +484,7 @@
 
         <div id="arena-progress-wrap" class="progress-banner" hidden>
           <div class="progress-head">
-            <span id="arena-progress-text" class="mono">Coevolucionando…</span>
+            <span id="arena-progress-text" class="mono" data-i18n="progressArenaInit">Coevolucionando…</span>
             <button type="button" id="btn-cancel-arena" class="btn btn-ghost btn-xs" data-i18n="btnCancelWorker">Detener</button>
           </div>
           <div class="progress-track"><div id="arena-progress-fill" class="progress-fill"></div></div>
@@ -477,7 +492,7 @@
 
         <div id="arena-scoreboard" class="race-scoreboard mono"></div>
         <div class="canvas-card">
-          <canvas id="arena-canvas" width="860" height="370" aria-label="Arena competitiva Karl Sims"></canvas>
+          <canvas id="arena-canvas" width="860" height="370" aria-label="Arena competitiva Karl Sims" data-i18n-aria="ariaArenaCanvas"></canvas>
         </div>
       </article>
     </section>
@@ -518,13 +533,13 @@
         </div>
 
         <div class="canvas-card">
-          <canvas id="eco-canvas" width="860" height="350" aria-label="Ecosistema vivo de vida artificial"></canvas>
+          <canvas id="eco-canvas" width="860" height="350" aria-label="Ecosistema vivo de vida artificial" data-i18n-aria="ariaEcoCanvas"></canvas>
         </div>
 
         <div style="margin-top: 11px;">
           <h2 data-i18n="ecoChartTitle" style="margin-bottom: 6px;">Dinámica poblacional (Lotka-Volterra en vivo)</h2>
           <div class="mini-frame">
-            <canvas id="eco-chart-canvas" width="780" height="135" aria-label="Gráfica poblacional Lotka-Volterra"></canvas>
+            <canvas id="eco-chart-canvas" width="780" height="135" aria-label="Gráfica poblacional Lotka-Volterra" data-i18n-aria="ariaEcoChart"></canvas>
           </div>
         </div>
       </article>
@@ -568,7 +583,7 @@
 
         <div id="lab3d-progress-wrap" class="progress-banner" hidden style="margin-bottom: 10px;">
           <div class="progress-head">
-            <span id="lab3d-progress-text" class="mono">Evolucionando 3D…</span>
+            <span id="lab3d-progress-text" class="mono" data-i18n="progressLab3dInit">Evolucionando 3D…</span>
             <button type="button" id="btn-cancel-3d" class="btn btn-ghost btn-xs" data-i18n="btnCancelWorker">Detener</button>
           </div>
           <div class="progress-track"><div id="lab3d-progress-fill" class="progress-fill"></div></div>
@@ -582,7 +597,7 @@
         </div>
 
         <div class="canvas-card">
-          <div id="canvas3d-wrap" class="canvas3d-wrap" aria-label="Laboratorio 3D interactivo en Three.js"></div>
+          <div id="canvas3d-wrap" class="canvas3d-wrap" aria-label="Laboratorio 3D interactivo en Three.js" data-i18n-aria="ariaLab3d"></div>
         </div>
       </article>
     </section>
@@ -592,7 +607,8 @@
         <span data-i18n="footerNote">Criaturas Evolutivas v4 — Laboratorio de neuroevolución, vida artificial y física 3D en JS puro</span>
         <a href="https://github.com/Andres-DLT/criaturas-evolutivas" target="_blank" rel="noopener noreferrer" data-i18n="footerRepo">Código fuente en GitHub</a>
       </div>
-      <nav class="portfolio-strip" aria-label="Portfolio demos">
+      <nav class="portfolio-strip" aria-label="Navegación del portafolio" data-i18n-aria="ariaPortfolio">
+        <a href="https://andres-dlt.github.io/" class="pf-home" data-i18n="pfHome">← Portafolio</a>
         <span class="pf-label" data-i18n="pfSeries">Explora la serie:</span>
         <a href="https://andres-dlt.github.io/micro-gpt-cristal/">Micro-GPT</a>
         <a href="https://andres-dlt.github.io/repo-metropolis/">Repo Metropolis</a>
@@ -602,6 +618,40 @@
         <a href="https://andres-dlt.github.io/criaturas-evolutivas/" class="is-current" aria-current="page">Criaturas</a>
       </nav>
     </footer>
+  </div>
+
+  <div id="copy-toast" class="copy-toast" role="status" aria-live="polite" hidden></div>
+
+  <div id="tour" class="tour" role="dialog" aria-modal="false" aria-labelledby="tour-t-0" aria-label="Recorrido de bienvenida" data-i18n-aria="tourAria" hidden>
+    <div class="tour-card">
+      <div class="tour-head">
+        <span class="tour-kicker" data-i18n="tourKicker">Guía rápida</span>
+        <div class="tour-dots" aria-hidden="true">
+          <span class="tour-dot is-active" data-tour-dot="0"></span>
+          <span class="tour-dot" data-tour-dot="1"></span>
+          <span class="tour-dot" data-tour-dot="2"></span>
+        </div>
+        <button type="button" id="tour-close" class="tour-close" aria-label="Cerrar recorrido" data-i18n-aria="tourCloseAria">×</button>
+      </div>
+      <div data-tour-step="0">
+        <h2 id="tour-t-0" data-i18n="tourTitle1">1 · Qué ves</h2>
+        <p data-i18n="tourBody1"></p>
+      </div>
+      <div data-tour-step="1" hidden>
+        <h2 id="tour-t-1" data-i18n="tourTitle2">2 · Por qué importa</h2>
+        <p data-i18n="tourBody2"></p>
+      </div>
+      <div data-tour-step="2" hidden>
+        <h2 id="tour-t-2" data-i18n="tourTitle3">3 · Qué tocar ahora mismo</h2>
+        <p data-i18n="tourBody3"></p>
+      </div>
+      <div class="tour-actions">
+        <span id="tour-count" class="mono">1 / 3</span>
+        <button type="button" id="tour-skip" class="btn btn-ghost btn-xs" data-i18n="tourSkip">Omitir</button>
+        <button type="button" id="tour-prev" class="btn btn-secondary btn-xs" data-i18n="tourPrev" hidden>Atrás</button>
+        <button type="button" id="tour-next" class="btn btn-accent btn-xs" data-i18n="tourNext">Siguiente</button>
+      </div>
+    </div>
   </div>
 
   <script src="vendor/three.min.js"></script>
