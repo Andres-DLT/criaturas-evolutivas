@@ -1,10 +1,16 @@
 # Criaturas Evolutivas · v4
 
+[Panel del portafolio](https://andres-dlt.github.io/?lang=es) · [Ver ficha de criaturas-evolutivas](https://andres-dlt.github.io/?lang=es&q=criaturas-evolutivas)
+
 [**Abrir el laboratorio**](https://andres-dlt.github.io/criaturas-evolutivas/) · [Algoritmo evolutivo](src/evolution.js) · [Motor físico](src/physics.js) · [Pruebas](test/creatures.test.mjs)
 
 **¿Qué forma de cuerpo elegiría una red neuronal si también pudiera cambiar sus piernas?** En este laboratorio, cada criatura hereda una anatomía y un controlador. Las dos cosas pueden mutar. Al cambiar el terreno o premiar el salto en vez de la velocidad, cambias qué diseños tienen ventaja.
 
 El proyecto amplía el experimento de [Carreteras Neuronales](https://github.com/Andres-DLT/carreteras-neuronales) e incorpora ideas de *Evolved Virtual Creatures* de Karl Sims (1994). Está pensado para que estudiantes y desarrolladores puedan observar y poner a prueba la neuroevolución en el navegador. La interfaz ofrece español e inglés y temas claro y oscuro.
+
+## Guía del código
+
+El cuerpo se diseña en [`src/editor.js`](src/editor.js), el movimiento se simula en [`src/physics.js`](src/physics.js) y la selección ocurre en [`src/evolution.js`](src/evolution.js). Conserva el mismo cuerpo inicial al comparar dos cambios de física.
 
 ## Primer experimento · Dos maneras de desplazarse
 
