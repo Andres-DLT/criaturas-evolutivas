@@ -1,10 +1,12 @@
 # Criaturas Evolutivas · v4
 
-[Panel del portafolio](https://andres-dlt.github.io/?lang=es) · [Ver ficha de criaturas-evolutivas](https://andres-dlt.github.io/?lang=es&q=criaturas-evolutivas)
+**[Abrir el laboratorio](https://andres-dlt.github.io/criaturas-evolutivas/)** · [Ficha en el portafolio](https://andres-dlt.github.io/?lang=es&q=criaturas-evolutivas)
+
+Prueba la misma criatura en terreno plano y en una pendiente. El movimiento resulta de las contracciones de sus músculos y del contacto del cuerpo con el suelo. Al variar el terreno puedes comprobar por qué una forma eficaz en una pista puede fracasar en otra.
 
 [Código](#guía-del-código) · [Inicio local](#ejecutar-y-validar) · [Qué evoluciona y qué se aprende en vida](#qué-evoluciona-y-qué-se-aprende-en-vida) · [Pistas de investigación](#pistas-de-investigación)
 
-[**Abrir el laboratorio**](https://andres-dlt.github.io/criaturas-evolutivas/) · [Algoritmo evolutivo](src/evolution.js) · [Motor físico](src/physics.js) · [Pruebas](test/creatures.test.mjs)
+[Algoritmo evolutivo](src/evolution.js) · [Motor físico](src/physics.js) · [Pruebas](test/creatures.test.mjs)
 
 **¿Qué forma de cuerpo elegiría una red neuronal si también pudiera cambiar sus piernas?** En este laboratorio, cada criatura hereda una anatomía y un controlador. Las dos cosas pueden mutar. Al cambiar el terreno o premiar el salto en vez de la velocidad, cambias qué diseños tienen ventaja.
 
