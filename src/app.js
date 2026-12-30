@@ -967,6 +967,7 @@ class CriaturasApp {
     this._syncUrl();
     this.el.lessonTabs.forEach((t, i) => {
       t.classList.toggle('is-active', i === this.currentLesson);
+      t.setAttribute('aria-pressed', String(i === this.currentLesson));
       t.classList.toggle('is-done', this.completedLessons.has(i));
     });
     if (this.currentLesson !== 0) this.el.envBar.classList.remove('is-lesson-open');
@@ -1911,7 +1912,7 @@ class CriaturasApp {
     this.el.modeBtns.forEach((b) => {
       const on = b.dataset.mode === mode;
       b.classList.toggle('is-active', on);
-      b.setAttribute('aria-selected', String(on));
+      b.setAttribute('aria-pressed', String(on));
     });
     this.el.modePanels.forEach((p) => p.classList.toggle('is-active', p.id === `panel-${mode}`));
 

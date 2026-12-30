@@ -98,13 +98,13 @@
       </div>
     </section>
 
-    <nav class="mode-bar" role="tablist" aria-label="Modos de Criaturas Evolutivas" data-i18n-aria="ariaModeBar">
-      <button type="button" class="mode-btn is-active" role="tab" id="btn-mode-evolve" data-mode="evolve" aria-selected="true" data-i18n="modeEvolve">1. Evolución en Vivo</button>
-      <button type="button" class="mode-btn" role="tab" id="btn-mode-editor" data-mode="editor" aria-selected="false" data-i18n="modeEditor">2. Esculpir Criatura</button>
-      <button type="button" class="mode-btn" role="tab" id="btn-mode-race" data-mode="race" aria-selected="false" data-i18n="modeRace">3. Duelo en Pista</button>
-      <button type="button" class="mode-btn" role="tab" id="btn-mode-arena" data-mode="arena" aria-selected="false" data-i18n="modeArena">4. Arena Karl Sims</button>
-      <button type="button" class="mode-btn" role="tab" id="btn-mode-ecosystem" data-mode="ecosystem" aria-selected="false" data-i18n="modeEcosystem">5. Ecosistema Vivo</button>
-      <button type="button" class="mode-btn" role="tab" id="btn-mode-lab3d" data-mode="lab3d" aria-selected="false" data-i18n="modeLab3d">6. Laboratorio 3D</button>
+    <nav class="mode-bar" aria-label="Modos de Criaturas Evolutivas" data-i18n-aria="ariaModeBar">
+      <button type="button" class="mode-btn is-active" id="btn-mode-evolve" data-mode="evolve" aria-pressed="true" data-i18n="modeEvolve">1. Evolución en Vivo</button>
+      <button type="button" class="mode-btn" id="btn-mode-editor" data-mode="editor" aria-pressed="false" data-i18n="modeEditor">2. Esculpir Criatura</button>
+      <button type="button" class="mode-btn" id="btn-mode-race" data-mode="race" aria-pressed="false" data-i18n="modeRace">3. Duelo en Pista</button>
+      <button type="button" class="mode-btn" id="btn-mode-arena" data-mode="arena" aria-pressed="false" data-i18n="modeArena">4. Arena Karl Sims</button>
+      <button type="button" class="mode-btn" id="btn-mode-ecosystem" data-mode="ecosystem" aria-pressed="false" data-i18n="modeEcosystem">5. Ecosistema Vivo</button>
+      <button type="button" class="mode-btn" id="btn-mode-lab3d" data-mode="lab3d" aria-pressed="false" data-i18n="modeLab3d">6. Laboratorio 3D</button>
       <button type="button" id="btn-toggle-lessons" class="btn btn-ghost btn-xs mode-right" data-i18n="btnHideLessons">Ocultar guía</button>
     </nav>
 
@@ -112,7 +112,7 @@
     <section id="lesson-strip" class="lesson-card" aria-label="Recorrido interactivo" data-i18n-aria="ariaLessons">
       <div class="lesson-top">
         <span class="lesson-kicker" data-i18n="lessonsHeader">Aprende viendo y tocando (6 experimentos rápidos)</span>
-        <div class="lesson-tabs" role="tablist">
+        <div class="lesson-tabs" role="group">
           <button type="button" class="lesson-tab is-active" data-lesson="0" data-i18n="l1Tab">1. Músculos y agarre</button>
           <button type="button" class="lesson-tab" data-lesson="1" data-i18n="l2Tab">2. Cerebro y plasticidad</button>
           <button type="button" class="lesson-tab" data-lesson="2" data-i18n="l3Tab">3. Selección natural</button>
@@ -134,7 +134,7 @@
     </section>
 
     <!-- MODO 1: EVOLUCIÓN EN VIVO Y CAJA DE CRISTAL -->
-    <section class="mode-panel is-active" id="panel-evolve" role="tabpanel">
+    <section class="mode-panel is-active" id="panel-evolve">
       <div class="toolbar-row">
         <div class="btn-group">
           <button type="button" id="btn-pause" class="btn btn-primary" data-i18n="btnPause">Pausar</button>
@@ -332,7 +332,7 @@
     </section>
 
     <!-- MODO 2: EDITOR / ESCULPIR CRIATURA + ASISTENTE BIOMECÁNICO -->
-    <section class="mode-panel" id="panel-editor" role="tabpanel">
+    <section class="mode-panel" id="panel-editor">
       <article class="panel-card">
         <div class="card-head">
           <div>
@@ -417,7 +417,7 @@
     </section>
 
     <!-- MODO 3: DUELO EN PISTA CONTRA LA CAMPEONA -->
-    <section class="mode-panel" id="panel-race" role="tabpanel">
+    <section class="mode-panel" id="panel-race">
       <article class="panel-card">
         <div class="card-head">
           <h2 data-i18n="raceTitle">Duelo en pista: Tu Criatura vs. La Campeona</h2>
@@ -445,7 +445,7 @@
     </section>
 
     <!-- MODO 4: ARENA KARL SIMS (COEVOLUCIÓN COMPETITIVA CON COLISIÓN FÍSICA) -->
-    <section class="mode-panel" id="panel-arena" role="tabpanel">
+    <section class="mode-panel" id="panel-arena">
       <article class="panel-card">
         <div class="card-head">
           <div>
@@ -498,7 +498,7 @@
     </section>
 
     <!-- MODO 5: ECOSISTEMA VIVO (VIDA ARTIFICIAL ABIERTA + LOTKA-VOLTERRA) -->
-    <section class="mode-panel" id="panel-ecosystem" role="tabpanel">
+    <section class="mode-panel" id="panel-ecosystem">
       <article class="panel-card">
         <div class="card-head">
           <div>
@@ -546,7 +546,7 @@
     </section>
 
     <!-- MODO 6: LABORATORIO 3D REAL (THREE.JS + EQUILIBRIO LATERAL ROLL) -->
-    <section class="mode-panel" id="panel-lab3d" role="tabpanel">
+    <section class="mode-panel" id="panel-lab3d">
       <article class="panel-card">
         <div class="card-head">
           <div>
