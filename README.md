@@ -1,6 +1,6 @@
 # Criaturas Evolutivas · v4
 
-**[Abrir el laboratorio](https://andres-dlt.github.io/criaturas-evolutivas/)** · [Ficha en el portafolio](https://andres-dlt.github.io/?lang=es&q=criaturas-evolutivas)
+**[Abrir el laboratorio](https://andres-dlt.github.io/criaturas-evolutivas/)** · [Ficha en el portafolio](https://andres-dlt.github.io/?lang=es&q=criaturas-evolutivas) · [English guide](README.en.md)
 
 Prueba la misma criatura en terreno plano y en una pendiente. El movimiento resulta de las contracciones de sus músculos y del contacto del cuerpo con el suelo. Al variar el terreno puedes comprobar por qué una forma eficaz en una pista puede fracasar en otra.
 
